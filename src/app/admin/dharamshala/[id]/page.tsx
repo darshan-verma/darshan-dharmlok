@@ -9,7 +9,10 @@ import { DharamshalaDetailCard } from "@/app/admin/components/dharamshala/Dharam
 import { DharamshalaInfoCard } from "@/app/admin/components/dharamshala/DharamshalaInfoCard";
 import { DharamshalaData, Faq } from "@/app/admin/components/dharamshala/types";
 import type { ContentLang } from "@/lib/content-lang";
-import { finalizeTranslationsPayload } from "@/lib/admin-locale-sync";
+import {
+	ADMIN_LOCALE_TAB_FIELDS,
+	finalizeTranslationsPayload,
+} from "@/lib/admin-locale-sync";
 import { resolveReligiousCategories } from "@/lib/religious-categories";
 
 export default function DharamshalaDetailPage() {
@@ -125,10 +128,19 @@ export default function DharamshalaDetailPage() {
 		if (Object.keys(validation).length > 0) return;
 		setIsSaving(true);
 		try {
+			const recordForTranslations = {
+				...(editedDharamshala as unknown as Record<string, unknown>),
+				amenities,
+				travelByAir,
+				travelByTrain,
+				travelByBus,
+				travelByRoad,
+			};
 			const translations = finalizeTranslationsPayload(
-				editedDharamshala as unknown as Record<string, unknown>,
+				recordForTranslations,
 				"dharamshala",
-				contentLocale
+				contentLocale,
+				ADMIN_LOCALE_TAB_FIELDS.dharamshala
 			);
 
 			const response = await fetch(`/api/dharamshala/${dharamshalaId}`, {
@@ -137,6 +149,7 @@ export default function DharamshalaDetailPage() {
 				body: JSON.stringify({
 					...editedDharamshala,
 					translations,
+					locale: contentLocale,
 					amenities,
 					dharamshalaFaqs,
 					imageFile: imageFiles,
