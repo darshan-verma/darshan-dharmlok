@@ -75,17 +75,39 @@ import {
 export type { TripjackStaticDetailNormalizeResult };
 
 const TRIPJACK_API_URL = process.env.TRIPJACK_API_URL || "";
+/** Hotel search/pricing/review (`/hms/…`). Production: `https://hms-search.tripjack.com`. */
+const TRIPJACK_HMS_SEARCH_API_URL = process.env.TRIPJACK_HMS_SEARCH_API_URL || "";
+/** Hotel book/confirm/cancel (`/oms/v3/hotel/…`). Production: `https://hms-booker.tripjack.com`. */
+const TRIPJACK_HMS_BOOKER_API_URL = process.env.TRIPJACK_HMS_BOOKER_API_URL || "";
 /** When set, base URL for TripSafe (`/insurance/…`, `/oms/v1/insurance/…`, `/oms/v1/ins/…`). Falls back to `TRIPJACK_API_URL`. */
 const TRIPSAFE_API_URL = process.env.TRIPSAFE_API_URL || "";
 const TRIPJACK_CABS_API_URL = process.env.TRIPJACK_CABS_API_URL || "";
 /** Optional dedicated key for `apitest-cabs.tripjack.com`; falls back to TRIPJACK_API_KEY. */
 const TRIPJACK_CABS_API_KEY = process.env.TRIPJACK_CABS_API_KEY || "";
 const TRIPJACK_STATIC_API_URL = process.env.TRIPJACK_STATIC_API_URL || "";
-/** Flight Management System (`/fms/…`) — usually `https://apitest.tripjack.com`, not the HMS host. */
+/** Flight Management System (`/fms/…`) — production: `https://api.tripjack.com`. */
 const TRIPJACK_FMS_API_URL = process.env.TRIPJACK_FMS_API_URL || "";
-/** Order Management System (`/oms/…`) — usually `https://apitest.tripjack.com`, not the HMS host. */
+/** Flight order management (`/oms/v1/air/…`) — production: `https://api.tripjack.com`. */
 const TRIPJACK_OMS_API_URL = process.env.TRIPJACK_OMS_API_URL || "";
 const TRIPJACK_API_KEY = process.env.TRIPJACK_API_KEY || "";
+
+if (
+	typeof process !== "undefined" &&
+	[
+		TRIPJACK_API_URL,
+		TRIPJACK_HMS_SEARCH_API_URL,
+		TRIPJACK_HMS_BOOKER_API_URL,
+		TRIPJACK_CABS_API_URL,
+		TRIPJACK_STATIC_API_URL,
+		TRIPSAFE_API_URL,
+	]
+		.join(" ")
+		.includes("apitest")
+) {
+	console.warn(
+		"[TripJack] One or more TripJack URLs still use apitest hosts. Live inventory requires hms-search.tripjack.com, hms-booker.tripjack.com, api.tripjack.com, and cabs.tripjack.com.",
+	);
+}
 
 function isTripsafeInsuranceEndpoint(endpoint: string): boolean {
 	return (
@@ -139,32 +161,66 @@ function tripjackOmsBaseUrl(): string {
 	return TRIPJACK_OMS_API_URL || TRIPJACK_STATIC_API_URL || TRIPJACK_API_URL;
 }
 
+function isHmsSearchEndpoint(endpoint: string): boolean {
+	return endpoint.startsWith("/hms/");
+}
+
+function isHmsHotelBookerEndpoint(endpoint: string): boolean {
+	return endpoint.startsWith("/oms/v3/hotel/");
+}
+
+function tripjackHmsSearchBaseUrl(): string {
+	return TRIPJACK_HMS_SEARCH_API_URL || TRIPJACK_API_URL;
+}
+
+function tripjackHmsBookerBaseUrl(): string {
+	return (
+		TRIPJACK_HMS_BOOKER_API_URL ||
+		TRIPJACK_OMS_API_URL ||
+		TRIPJACK_STATIC_API_URL ||
+		TRIPJACK_API_URL
+	);
+}
+
 function ensureTripjackConfig(endpoint: string): void {
 	const isCabsEndpoint = endpoint.startsWith("/cabs/");
 	const isFmsEndpoint = endpoint.startsWith("/fms/");
-	const isOmsEndpoint = endpoint.startsWith("/oms/") && !isTripsafeInsuranceEndpoint(endpoint);
+	const isHmsSearch = isHmsSearchEndpoint(endpoint);
+	const isHmsHotelBooker = isHmsHotelBookerEndpoint(endpoint);
+	const isOmsEndpoint =
+		endpoint.startsWith("/oms/") &&
+		!isTripsafeInsuranceEndpoint(endpoint) &&
+		!isHmsHotelBooker;
 	const isTripsafeEndpoint = isTripsafeInsuranceEndpoint(endpoint);
 	const hasPrimaryBase = isCabsEndpoint
 		? Boolean(TRIPJACK_CABS_API_URL || TRIPJACK_API_URL)
-		: isFmsEndpoint
-			? Boolean(tripjackFmsBaseUrl())
-			: isOmsEndpoint
-				? Boolean(tripjackOmsBaseUrl())
-				: isTripsafeEndpoint
-					? Boolean(tripsafeTripjackBaseUrl())
-					: Boolean(TRIPJACK_API_URL);
+		: isHmsHotelBooker
+			? Boolean(tripjackHmsBookerBaseUrl())
+			: isHmsSearch
+				? Boolean(tripjackHmsSearchBaseUrl())
+				: isFmsEndpoint
+					? Boolean(tripjackFmsBaseUrl())
+					: isOmsEndpoint
+						? Boolean(tripjackOmsBaseUrl())
+						: isTripsafeEndpoint
+							? Boolean(tripsafeTripjackBaseUrl())
+							: Boolean(TRIPJACK_API_URL);
 
 	if (!hasPrimaryBase) {
 		throw new Error(
 			isCabsEndpoint
 				? "Missing TRIPJACK_CABS_API_URL or TRIPJACK_API_URL environment variable"
-				: isFmsEndpoint
-					? "Missing TRIPJACK_FMS_API_URL, TRIPJACK_STATIC_API_URL, or TRIPJACK_API_URL for flight search"
-					: isOmsEndpoint
-						? "Missing TRIPJACK_OMS_API_URL, TRIPJACK_STATIC_API_URL, or TRIPJACK_API_URL for booking"
-						: isTripsafeEndpoint
-							? "Missing TRIPSAFE_API_URL or TRIPJACK_API_URL environment variable"
-							: "Missing TRIPJACK_API_URL environment variable",
+				: isHmsHotelBooker
+					? "Missing TRIPJACK_HMS_BOOKER_API_URL, TRIPJACK_OMS_API_URL, TRIPJACK_STATIC_API_URL, or TRIPJACK_API_URL for hotel booking"
+					: isHmsSearch
+						? "Missing TRIPJACK_HMS_SEARCH_API_URL or TRIPJACK_API_URL for hotel search"
+						: isFmsEndpoint
+							? "Missing TRIPJACK_FMS_API_URL, TRIPJACK_STATIC_API_URL, or TRIPJACK_API_URL for flight search"
+							: isOmsEndpoint
+								? "Missing TRIPJACK_OMS_API_URL, TRIPJACK_STATIC_API_URL, or TRIPJACK_API_URL for booking"
+								: isTripsafeEndpoint
+									? "Missing TRIPSAFE_API_URL or TRIPJACK_API_URL environment variable"
+									: "Missing TRIPJACK_API_URL environment variable",
 		);
 	}
 
@@ -192,17 +248,26 @@ function buildTripjackUrl(endpoint: string): string {
 
 	const isCabsEndpoint = endpoint.startsWith("/cabs/");
 	const isFmsEndpoint = endpoint.startsWith("/fms/");
-	const isOmsEndpoint = endpoint.startsWith("/oms/") && !isTripsafeInsuranceEndpoint(endpoint);
+	const isHmsSearch = isHmsSearchEndpoint(endpoint);
+	const isHmsHotelBooker = isHmsHotelBookerEndpoint(endpoint);
+	const isOmsEndpoint =
+		endpoint.startsWith("/oms/") &&
+		!isTripsafeInsuranceEndpoint(endpoint) &&
+		!isHmsHotelBooker;
 	const isTripsafeEndpoint = isTripsafeInsuranceEndpoint(endpoint);
 	const baseUrl = isCabsEndpoint
 		? TRIPJACK_CABS_API_URL || TRIPJACK_API_URL
-		: isFmsEndpoint
-			? tripjackFmsBaseUrl()
-			: isOmsEndpoint
-				? tripjackOmsBaseUrl()
-				: isTripsafeEndpoint
-					? tripsafeTripjackBaseUrl()
-					: TRIPJACK_API_URL;
+		: isHmsHotelBooker
+			? tripjackHmsBookerBaseUrl()
+			: isHmsSearch
+				? tripjackHmsSearchBaseUrl()
+				: isFmsEndpoint
+					? tripjackFmsBaseUrl()
+					: isOmsEndpoint
+						? tripjackOmsBaseUrl()
+						: isTripsafeEndpoint
+							? tripsafeTripjackBaseUrl()
+							: TRIPJACK_API_URL;
 	const base = baseUrl.replace(/\/$/, "");
 	const path = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
 	return `${base}${path}`;

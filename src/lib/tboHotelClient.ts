@@ -10,8 +10,11 @@ import type {
 	HotelDetailsResponse,
 } from "@/types/hotelApi";
 
-// Affiliate API URL for hotel search
-const HOTEL_API_BASE_URL = "https://affiliate.tektravels.com/HotelAPI";
+// Affiliate API URL for hotel search. Override with TBO_HOTEL_API_URL for live.
+const HOTEL_API_BASE_URL =
+	process.env.TBO_HOTEL_API_URL ||
+	process.env.TEKTRAVELS_AFFILIATE_HOTEL_API_URL ||
+	"https://affiliate.tektravels.com/HotelAPI";
 
 // HotelDetails API uses a different endpoint (Static API)
 const HOTEL_DETAILS_API_BASE_URL =

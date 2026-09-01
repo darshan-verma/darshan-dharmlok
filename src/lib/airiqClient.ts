@@ -50,6 +50,12 @@ import type { FlightSearchResponse, FlightSegment } from "@/types/tbo";
 const API_BASE_URL = process.env.AIRIQ_API_URL || "";
 const AUTH_HEADER = process.env.AIRIQ_AUTH_HEADER || "";
 
+if (typeof process !== "undefined" && API_BASE_URL.includes("mywebcheck")) {
+	console.warn(
+		"[AIRiQ] AIRIQ_API_URL still points at the UAT/test host. Set the live API URL to stop receiving test inventory.",
+	);
+}
+
 export interface AiriqRequestConfig {
 	endpoint: string;
 	method?: "GET" | "POST" | "PUT" | "DELETE";
