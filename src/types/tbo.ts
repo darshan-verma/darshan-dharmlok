@@ -206,6 +206,16 @@ export interface FlightResult {
 		Trackid?: string;
 		FlightDetails?: Array<{ FlightID: string; MultiClass?: string; [key: string]: unknown }>;
 		Fares?: unknown;
+		/** REST API (api-test.airiqtech.com) markers */
+		apiVersion?: "rest";
+		search_id?: string;
+		valid_till?: string;
+		optionid?: string;
+		price_id?: string;
+		journey_indexes?: number[];
+		segments?: unknown;
+		fare_option?: unknown;
+		fare_rules?: unknown;
 	};
 	_airiqSeatMapAvailable?: boolean;
 	/** TripJack multicity: COMBO (intl) vs per-leg ONWARD (domestic) */

@@ -4,6 +4,19 @@ const s3Hostname = process.env.NEXT_PUBLIC_S3_HOSTNAME?.trim();
 
 const nextConfig: NextConfig = {
 	/* config options here */
+	...(process.env.NEXT_DIST_DIR ? { distDir: process.env.NEXT_DIST_DIR } : {}),
+	// Low-disk hosts: NEXT_NO_WEBPACK_CACHE=1 skips the ~800MB persistent webpack cache
+	...(process.env.NEXT_NO_WEBPACK_CACHE === "1"
+		? {
+				webpack: (config: { cache?: unknown }) => {
+					config.cache = false;
+					return config;
+				},
+			}
+		: {}),
+	experimental: {
+		webpackMemoryOptimizations: true,
+	},
 	images: {
 		remotePatterns: [
 			{

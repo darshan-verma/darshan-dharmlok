@@ -4,6 +4,7 @@
  * Uses the Affiliate API for hotel search (Basic Auth)
  */
 
+import { appendFile } from "fs/promises";
 import type {
 	HotelSearchRequest,
 	PaxRoom,
@@ -21,10 +22,12 @@ const HOTEL_DETAILS_API_BASE_URL =
 	process.env.TBO_HOTEL_DETAILS_API_URL ||
 	"http://api.tbotechnology.in/TBOHolidays_HotelAPI";
 
-// Get Affiliate API credentials for Basic Auth
+// Hotel creds are separate from flight TEKTRAVELS_* (different TBO account/environment)
 function getAffiliateCredentials() {
-	const username = process.env.TEKTRAVELS_USER_ID;
-	const password = process.env.TEKTRAVELS_PASSWORD;
+	const username =
+		process.env.TBO_HOTEL_USER_ID || process.env.TEKTRAVELS_USER_ID;
+	const password =
+		process.env.TBO_HOTEL_PASSWORD || process.env.TEKTRAVELS_PASSWORD;
 	return { username, password };
 }
 
@@ -33,6 +36,37 @@ function getStaticApiCredentials() {
 	const username = process.env.TBO_STATIC_API_USERNAME || "TBOStaticAPITest";
 	const password = process.env.TBO_STATIC_API_PASSWORD || "Tbo@11530818";
 	return { username, password };
+}
+
+/** Appends each affiliate API request/response as one JSON line to TBO_HOTEL_API_LOG_FILE. */
+function logTboExchange(
+	url: string,
+	request: Record<string, unknown>,
+	sentAt: Date,
+	response: Response,
+	responseText: string,
+): void {
+	const file = process.env.TBO_HOTEL_API_LOG_FILE;
+	if (!file) return;
+	let body: unknown = responseText;
+	try {
+		body = JSON.parse(responseText);
+	} catch {
+		// keep raw text
+	}
+	const line = JSON.stringify({
+		sentAt: sentAt.toISOString(),
+		receivedAt: new Date().toISOString(),
+		durationMs: Date.now() - sentAt.getTime(),
+		url,
+		request,
+		httpStatus: response.status,
+		tboSessionId: response.headers.get("sessionid"),
+		response: body,
+	});
+	void appendFile(file, `${line}\n`).catch((e) =>
+		console.warn("TBO API log write failed:", e),
+	);
 }
 
 /**
@@ -49,7 +83,7 @@ async function makeAuthenticatedRequest<T>(
 
 	if (!username || !password) {
 		throw new Error(
-			"Affiliate API credentials (TEKTRAVELS_USER_ID and TEKTRAVELS_PASSWORD) are required for hotel search",
+			"Hotel API credentials (TBO_HOTEL_USER_ID and TBO_HOTEL_PASSWORD) are required for hotel search",
 		);
 	}
 
@@ -68,6 +102,7 @@ async function makeAuthenticatedRequest<T>(
 	);
 	console.log(`🔐 Using Basic Auth with username: ${username}`);
 
+	const sentAt = new Date();
 	try {
 		const response = await fetch(url, {
 			method: "POST",
@@ -77,6 +112,7 @@ async function makeAuthenticatedRequest<T>(
 
 		if (!response.ok) {
 			const errorText = await response.text();
+			logTboExchange(url, payload, sentAt, response, errorText);
 			console.error(`Hotel API HTTP error: ${response.status} - ${errorText}`);
 			throw new Error(
 				`Hotel API request failed: ${response.status} ${response.statusText}: ${errorText}`,
@@ -84,6 +120,7 @@ async function makeAuthenticatedRequest<T>(
 		}
 
 		const responseText = await response.text();
+		logTboExchange(url, payload, sentAt, response, responseText);
 		try {
 			const data = JSON.parse(responseText);
 
@@ -164,8 +201,10 @@ export async function searchHotels(params: {
 		childrenAges: number[];
 	}>;
 	isDetailedResponse?: boolean;
+	responseTime?: number;
 	filters?: {
 		refundable?: boolean;
+		noOfRooms?: number;
 		mealType?: "All" | "WithMeal" | "RoomOnly";
 		starRating?: number[];
 		minPrice?: number;
@@ -177,14 +216,13 @@ export async function searchHotels(params: {
 		CheckOut: params.checkOut,
 		HotelCodes: params.hotelCodes || "",
 		GuestNationality: params.guestNationality,
-		NoOfRooms: params.rooms.length,
 		PaxRooms: buildPaxRooms(params.rooms),
-		ResponseTime: 23.0,
-		IsDetailedResponse: params.isDetailedResponse ?? false,
+		ResponseTime: params.responseTime ?? 23.0,
+		IsDetailedResponse: params.isDetailedResponse ?? true,
 		Filters: params.filters
 			? {
 					Refundable: params.filters.refundable ?? false,
-					NoOfRooms: 0, // 0 to get all available rooms
+					NoOfRooms: params.filters.noOfRooms ?? 0, // 0 = all rooms
 					MealType: params.filters.mealType || undefined,
 					StarRating: params.filters.starRating || undefined,
 				}
@@ -398,10 +436,12 @@ export async function getHotelRooms(params: {
 export async function preBookHotel(params: {
 	bookingCode: string;
 	paymentMode?: string;
+	paymentType?: string;
 }): Promise<Record<string, unknown>> {
+	// TBO: pass only PaymentType=Limit (do not send PaymentMode together with PaymentType)
 	const request = {
 		BookingCode: params.bookingCode,
-		PaymentMode: params.paymentMode || "Limit",
+		PaymentType: params.paymentType || params.paymentMode || "Limit",
 	};
 
 	return makeAuthenticatedRequest(

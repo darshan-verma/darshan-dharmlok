@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { revalidateHomepage } from "@/lib/revalidate-site";
 
 export interface HomepageHeroSlideResponse {
   id: string;
@@ -93,6 +94,7 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    revalidateHomepage();
     return NextResponse.json(mapSlide(slide));
   } catch (error) {
     console.error("Error creating hero slide:", error);

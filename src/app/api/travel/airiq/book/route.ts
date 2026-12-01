@@ -30,12 +30,24 @@ import {
 import { resolveAiriqTripBookContext } from "@/lib/airiqTripContext";
 import { saveAiriqTravelBooking } from "@/lib/saveAiriqTravelBooking";
 import { flightLegDates, flightRouteSummary } from "@/lib/flightTripMeta";
+import {
+	bookFlightRest,
+	confirmHoldRest,
+	pollBookingDetailsRest,
+	validateHoldRest,
+	AiriqRestApiError,
+} from "@/lib/airiqRestClient";
+import {
+	adaptRestBookingToLegacyMeta,
+	buildAiriqRestBookRequest,
+} from "@/lib/airiqRestBookAdapter";
 import type { FlightResult } from "@/types/tbo";
 import type {
 	AiriqBookingRequest,
 	AiriqPaxDetailsInfo,
 	AiriqPricingResponse,
 } from "@/types/airiq";
+import type { AiriqRestRepriceResponse } from "@/types/airiqRest";
 
 interface IncomingPassenger {
 	Title: string;
@@ -175,6 +187,176 @@ export async function POST(req: NextRequest) {
 				{ error: "Missing required parameters: pricingData and passengers" },
 				{ status: 400 }
 			);
+		}
+
+		const restPricing = pricingData as AiriqPricingResponse & {
+			_airiqRest?: boolean;
+			_airiqRestReprice?: AiriqRestRepriceResponse;
+		};
+		if (restPricing._airiqRest && restPricing._airiqRestReprice) {
+			const reprice = restPricing._airiqRestReprice;
+			let bookReq = buildAiriqRestBookRequest({
+				reprice,
+				passengers,
+				contactInfo,
+				gstInfo,
+				ssrData,
+				preferHold: preferBlock,
+			});
+
+			console.log("🚀 AirIQ REST Book:", {
+				itinerary_id: bookReq.itinerary_id,
+				is_hold: bookReq.is_hold,
+				agreed_total: bookReq.agreed_total,
+				pax: bookReq.pax_details.length,
+			});
+
+			let booking: Awaited<ReturnType<typeof bookFlightRest>>;
+			try {
+				booking = await bookFlightRest(bookReq);
+			} catch (err) {
+				if (
+					err instanceof AiriqRestApiError &&
+					err.status === 409 &&
+					err.code === 3113
+				) {
+					const currentTotal = Number(
+						err.body?.errors?.[0]?.params?.current_total,
+					);
+					if (Number.isFinite(currentTotal)) {
+						console.warn(
+							"AirIQ REST book 3113 — retrying with current_total",
+							currentTotal,
+							err.traceId,
+						);
+						bookReq = { ...bookReq, agreed_total: currentTotal };
+						booking = await bookFlightRest(bookReq);
+					} else {
+						throw err;
+					}
+				} else if (
+					err instanceof AiriqRestApiError &&
+					(err.status >= 500 || err.status === 0)
+				) {
+					console.warn(
+						"AirIQ REST book timeout/5xx — recovering via booking/details",
+						err.traceId,
+					);
+					booking = await pollBookingDetailsRest(
+						{ itinerary_id: bookReq.itinerary_id },
+						{ maxAttempts: 8, intervalMs: 8_000 },
+					);
+				} else {
+					throw err;
+				}
+			}
+
+			let finalBooking = booking;
+			let status = (booking.status || "").toUpperCase();
+			if (status === "PENDING" || status === "HOLDPENDING") {
+				finalBooking = await pollBookingDetailsRest(
+					{ booking_id: booking.booking_id },
+					{ maxAttempts: 12, intervalMs: 5_000 },
+				);
+				status = (finalBooking.status || "").toUpperCase();
+			}
+
+			// Portal has no separate ticket-confirm payment page for REST yet:
+			// after hold, validate + confirm so the booking tickets in one step.
+			const autoConfirmHold =
+				status === "ONHOLD" &&
+				bookReq.is_hold &&
+				process.env.AIRIQ_REST_SKIP_AUTO_CONFIRM !== "1";
+			if (autoConfirmHold && finalBooking.booking_id) {
+				try {
+					try {
+						await validateHoldRest({
+							booking_id: finalBooking.booking_id,
+						});
+					} catch (validateErr) {
+						console.warn(
+							"AirIQ REST validate-hold soft-fail before confirm:",
+							validateErr instanceof Error
+								? validateErr.message
+								: validateErr,
+						);
+					}
+					finalBooking = await confirmHoldRest({
+						booking_id: finalBooking.booking_id,
+					});
+					status = (finalBooking.status || "").toUpperCase();
+					if (status === "PENDING" || status === "HOLDPENDING") {
+						finalBooking = await pollBookingDetailsRest(
+							{ booking_id: finalBooking.booking_id },
+							{ maxAttempts: 12, intervalMs: 5_000 },
+						);
+					}
+				} catch (confirmErr) {
+					console.error(
+						"AirIQ REST auto confirm-hold failed; returning hold:",
+						confirmErr instanceof Error
+							? confirmErr.message
+							: confirmErr,
+					);
+				}
+			}
+
+			const adapted = adaptRestBookingToLegacyMeta(finalBooking, {
+				isHold: (finalBooking.status || "").toUpperCase() === "ONHOLD",
+				allowHold: Boolean(reprice.booking_requirements?.is_hold),
+			});
+
+			try {
+				const session = await getServerSession(authOptions);
+				const pnrs = adapted._meta.pnrs;
+				const userId = (session?.user as { id?: string } | undefined)?.id;
+				const lead = passengers[0];
+				const saveEmail =
+					contactInfo?.emailId?.trim() || lead?.Email?.trim() || "";
+				if (userId && pnrs.airIqPNR && saveEmail) {
+					const legDates = flightData
+						? flightLegDates(flightData, returnFlightData ?? null)
+						: null;
+					await saveAiriqTravelBooking({
+						userId,
+						airIqPnr: pnrs.airIqPNR,
+						airlinePnr: pnrs.airlinePNR,
+						name:
+							`${lead?.FirstName ?? ""} ${lead?.LastName ?? ""}`.trim() ||
+							"Flight passenger",
+						email: saveEmail,
+						phone:
+							lead?.ContactNo?.trim() ||
+							contactInfo?.contactNumber?.trim() ||
+							null,
+						leadFirstName: lead?.FirstName ?? null,
+						leadLastName: lead?.LastName ?? null,
+						routeSummary: flightData
+							? flightRouteSummary(flightData, returnFlightData ?? null)
+							: "Flight booking",
+						travelDate: legDates?.travelDateIso,
+						returnDate: legDates?.returnDateIso,
+						departureTime: legDates?.departureTimeLabel,
+						travelers:
+							(adultCount || 1) + (childCount || 0) + (infantCount || 0),
+						totalAmount: Number(
+							finalBooking.amount ?? bookReq.agreed_total,
+						),
+						status: adapted._meta.isBlockPNR
+							? "HOLD"
+							: adapted._meta.isSuccess
+								? "CONFIRMED"
+								: finalBooking.status,
+						bookingTrackId: finalBooking.booking_id,
+						flight: flightData ?? null,
+						returnFlight: returnFlightData ?? null,
+					});
+				}
+			} catch (saveErr) {
+				console.warn("AirIQ REST book: save booking soft-failed", saveErr);
+			}
+
+			return brandedFlightJson(adapted);
 		}
 
 		const agentId = process.env.AIRIQ_AGENT_ID;

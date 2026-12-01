@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import prisma from "@/lib/prisma";
 import { searchHotels } from "@/lib/tboHotelClient";
+import { getHotelCodeList, type TboHotelCodeListResponse } from "@/lib/tboStaticClient";
 import {
 	DELHI_NCR_META_CITY_CODE,
 	DELHI_NCR_TBO_CITY_CODES,
@@ -31,7 +32,10 @@ import type {
 	UnifiedSupplierError,
 } from "@/types/unifiedHotel";
 
-const TBO_HOTEL_SEARCH_CAP = 60;
+const TBO_HOTEL_SEARCH_CAP = 100;
+const TBO_SEARCH_CONCURRENCY = 10;
+const TBO_CODE_LIST_TTL_MS = 12 * 60 * 60 * 1000;
+const TBO_CODE_LIST_ATTEMPTS = 3;
 const TRIPJACK_LISTING_CHUNK_SIZE = 90;
 const TRIPJACK_LISTING_BATCH_CAP = 2;
 const TRIPJACK_LISTING_PROVIDER_TIMEOUT_MS = 120_000;
@@ -189,48 +193,189 @@ async function loadTripjackRankRows(
 		}));
 }
 
+const cityCodeListCache = new Map<
+	string,
+	{ at: number; hotels: TboCatalogHotelRow[] }
+>();
+
+/** Persist newly seen hotel codes so search keeps working when TBOHotelCodeList is flaky. */
+async function persistCityHotelCodes(
+	cityCode: string,
+	list: TboHotelCodeListResponse["Hotels"],
+): Promise<void> {
+	const codes = [...new Set(list.map((h) => String(h?.HotelCode || "")).filter(Boolean))];
+	const existing = new Set(
+		(
+			await prisma.tboHotel.findMany({
+				where: { hotelCode: { in: codes } },
+				select: { hotelCode: true },
+			})
+		).map((h) => h.hotelCode),
+	);
+	const rows = list
+		.filter((h) => {
+			const code = String(h?.HotelCode || "");
+			if (!code || existing.has(code)) return false;
+			existing.add(code);
+			return true;
+		})
+		.map((h) => ({
+			hotelCode: String(h.HotelCode),
+			hotelName: h.HotelName || `Hotel ${h.HotelCode}`,
+			cityCode,
+			cityName: h.CityName || "",
+			countryCode: String(h.CountryCode || "").toUpperCase(),
+			countryName: h.CountryName || "",
+			latitude: h.Latitude || null,
+			longitude: h.Longitude || null,
+			hotelRating: h.HotelRating || null,
+			address: h.Address || null,
+			facilities: [],
+			images: [],
+		}));
+	for (const batch of chunkArray(rows, 500)) {
+		await prisma.tboHotel.createMany({ data: batch }).catch((e) => {
+			console.warn(`Persisting TBO hotel codes for ${cityCode} failed:`, e);
+		});
+	}
+}
+
+async function liveCityHotelCodes(
+	cityCode: string,
+	haveCatalog: boolean,
+): Promise<TboCatalogHotelRow[]> {
+	const cached = cityCodeListCache.get(cityCode);
+	if (cached && Date.now() - cached.at < TBO_CODE_LIST_TTL_MS) return cached.hotels;
+	const attempts = haveCatalog ? 1 : TBO_CODE_LIST_ATTEMPTS;
+	for (let attempt = 1; attempt <= attempts; attempt++) {
+		try {
+			const res = await getHotelCodeList(cityCode);
+			const list = Array.isArray(res?.Hotels) ? res.Hotels : [];
+			if (list.length === 0) continue;
+			const hotels = list
+				.filter((h) => h?.HotelCode)
+				.map((h) => ({
+					hotelCode: String(h.HotelCode),
+					hotelName: h.HotelName,
+					cityName: h.CityName,
+					countryName: h.CountryName,
+					hotelRating: h.HotelRating,
+				}));
+			cityCodeListCache.set(cityCode, { at: Date.now(), hotels });
+			void persistCityHotelCodes(cityCode, list);
+			return hotels;
+		} catch (e) {
+			console.warn(`TBOHotelCodeList failed for ${cityCode} (attempt ${attempt}):`, e);
+		}
+	}
+	return cached?.hotels ?? [];
+}
+
+async function mapWithConcurrency<T, R>(
+	items: T[],
+	limit: number,
+	fn: (item: T) => Promise<R>,
+): Promise<R[]> {
+	const out: R[] = new Array(items.length);
+	let next = 0;
+	const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+		while (next < items.length) {
+			const i = next++;
+			out[i] = await fn(items[i]);
+		}
+	});
+	await Promise.all(workers);
+	return out;
+}
+
 async function searchTboHotels(
 	inv: ResolvedCityInventory,
 	checkIn: string,
 	checkOut: string,
 	rooms: UnifiedHotelSearchRequest["rooms"],
 	guestNationality: string,
+	hotelCodes?: string[],
 ): Promise<{ hotels: HotelResult[]; error?: UnifiedSupplierError }> {
 	try {
-		const catalog = inv.hotels.slice(0, TBO_HOTEL_SEARCH_CAP) as TboCatalogHotelRow[];
+		const specificCodes = (hotelCodes || [])
+			.map((c) => String(c).trim())
+			.filter(Boolean);
+		let catalog: TboCatalogHotelRow[];
+		if (specificCodes.length > 0) {
+			const have = new Map(
+				(inv.hotels as TboCatalogHotelRow[]).map((h) => [
+					String(h.hotelCode),
+					h,
+				]),
+			);
+			catalog = specificCodes.map(
+				(code) =>
+					have.get(code) || {
+						hotelCode: code,
+						hotelName: "",
+						cityName: inv.cityName || "",
+						countryName: "",
+					},
+			);
+		} else {
+			const cityCodes =
+				inv.cityCode === DELHI_NCR_META_CITY_CODE
+					? [...DELHI_NCR_TBO_CITY_CODES]
+					: [inv.cityCode];
+			const haveCatalog = inv.hotels.length > 0;
+			const live = (
+				await Promise.all(cityCodes.map((c) => liveCityHotelCodes(c, haveCatalog)))
+			).flat();
+			const byCode = new Map<string, TboCatalogHotelRow>();
+			for (const h of inv.hotels as TboCatalogHotelRow[])
+				byCode.set(String(h.hotelCode), h);
+			for (const h of live) if (!byCode.has(h.hotelCode)) byCode.set(h.hotelCode, h);
+			catalog = [...byCode.values()];
+		}
 		if (catalog.length === 0) {
 			return { hotels: [] };
 		}
-		const hotelCodes = catalog.map((h) => h.hotelCode).join(",");
-		const raw = await searchHotels({
-			checkIn,
-			checkOut,
-			hotelCodes,
-			guestNationality,
-			rooms: rooms.map((room) => ({
-				adults: room.adults,
-				children: room.children ?? 0,
-				childrenAges: room.childAge ?? [],
-			})),
-			isDetailedResponse: true,
-			filters: {},
-		});
 
-		const payload = raw as {
-			Status?: { Code?: number; Description?: string };
-			HotelResult?: HotelResult[];
-		};
-
-		if (!tboHotelResultSuccess(payload)) {
-			return { hotels: [] };
+		const paxRooms = rooms.map((room) => ({
+			adults: room.adults,
+			children: room.children ?? 0,
+			childrenAges: room.childAge ?? [],
+		}));
+		const batches = chunkArray(
+			catalog.map((h) => h.hotelCode),
+			TBO_HOTEL_SEARCH_CAP,
+		);
+		const errors: string[] = [];
+		const results = await mapWithConcurrency(
+			batches,
+			TBO_SEARCH_CONCURRENCY,
+			async (codes) => {
+				try {
+					const payload = (await searchHotels({
+						checkIn,
+						checkOut,
+						hotelCodes: codes.join(","),
+						guestNationality,
+						rooms: paxRooms,
+						isDetailedResponse: true,
+						filters: {},
+					})) as {
+						Status?: { Code?: number; Description?: string };
+						HotelResult?: HotelResult[];
+					};
+					if (!tboHotelResultSuccess(payload)) return [];
+					return Array.isArray(payload.HotelResult) ? payload.HotelResult : [];
+				} catch (e) {
+					errors.push(e instanceof Error ? e.message : String(e));
+					return [];
+				}
+			},
+		);
+		const hotels = results.flat();
+		if (hotels.length === 0 && errors.length === batches.length) {
+			return { hotels: [], error: { code: "TBO_SEARCH", message: errors[0] } };
 		}
-
-		if (payload.HotelResult && Array.isArray(payload.HotelResult)) {
-			return {
-				hotels: mergeTboCatalogMetadata(payload.HotelResult, catalog),
-			};
-		}
-		return { hotels: [] };
+		return { hotels: mergeTboCatalogMetadata(hotels, catalog) };
 	} catch (e) {
 		const message = e instanceof Error ? e.message : "TBO search failed";
 		return {
@@ -400,6 +545,7 @@ export async function runUnifiedHotelSearch(
 			body.checkOut,
 			body.rooms,
 			guestNat,
+			body.hotelCodes,
 		);
 		tboHotels = tbo.hotels;
 		if (tbo.error) errors.tbo = tbo.error;

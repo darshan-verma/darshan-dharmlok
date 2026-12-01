@@ -197,44 +197,80 @@ export function AdminSidebar({ className }: { className?: string }) {
 					</SidebarMenuItem>
 
 					<SidebarMenuItem>
-						<SidebarMenuButton className="gap-3 px-4 py-2.5 rounded-lg hover:bg-muted/60 transition-all">
-							<MailQuestion className="h-5 w-5 text-purple-500" />
-							<span>List Enquiry</span>
+						<SidebarMenuButton
+							className="gap-3 px-4 py-2.5 rounded-lg hover:bg-muted/60 transition-all"
+							isActive={pathname === "/admin/enquiries"}
+							asChild
+						>
+							<Link href="/admin/enquiries">
+								<MailQuestion className="h-5 w-5 text-purple-500" />
+								<span>List Enquiry</span>
+							</Link>
 						</SidebarMenuButton>
 					</SidebarMenuItem>
 
 					<SidebarMenuItem>
-						<SidebarMenuButton className="gap-3 px-4 py-2.5 rounded-lg hover:bg-muted/60 transition-all">
-							<ShoppingBag className="h-5 w-5 text-pink-500" />
-							<span>E-shop Order Requests</span>
+						<SidebarMenuButton
+							className="gap-3 px-4 py-2.5 rounded-lg hover:bg-muted/60 transition-all"
+							isActive={pathname === "/admin/e-shop-orders"}
+							asChild
+						>
+							<Link href="/admin/e-shop-orders">
+								<ShoppingBag className="h-5 w-5 text-pink-500" />
+								<span>E-shop Order Requests</span>
+							</Link>
 						</SidebarMenuButton>
 					</SidebarMenuItem>
 
 					<SidebarMenuItem>
-						<SidebarMenuButton className="gap-3 px-4 py-2.5 rounded-lg hover:bg-muted/60 transition-all">
-							<Calendar className="h-5 w-5 text-red-500" />
-							<span>Event Booking Requests</span>
+						<SidebarMenuButton
+							className="gap-3 px-4 py-2.5 rounded-lg hover:bg-muted/60 transition-all"
+							isActive={pathname === "/admin/event-bookings"}
+							asChild
+						>
+							<Link href="/admin/event-bookings">
+								<Calendar className="h-5 w-5 text-red-500" />
+								<span>Event Booking Requests</span>
+							</Link>
 						</SidebarMenuButton>
 					</SidebarMenuItem>
 
 					<SidebarMenuItem>
-						<SidebarMenuButton className="gap-3 px-4 py-2.5 rounded-lg hover:bg-muted/60 transition-all">
-							<HandHeart className="h-5 w-5 text-green-500" />
-							<span>Pooja Booking Requests</span>
+						<SidebarMenuButton
+							className="gap-3 px-4 py-2.5 rounded-lg hover:bg-muted/60 transition-all"
+							isActive={pathname === "/admin/pooja-bookings"}
+							asChild
+						>
+							<Link href="/admin/pooja-bookings">
+								<HandHeart className="h-5 w-5 text-green-500" />
+								<span>Pooja Booking Requests</span>
+							</Link>
 						</SidebarMenuButton>
 					</SidebarMenuItem>
 
 					<SidebarMenuItem>
-						<SidebarMenuButton className="gap-3 px-4 py-2.5 rounded-lg hover:bg-muted/60 transition-all">
-							<Building2 className="h-5 w-5 text-cyan-500" />
-							<span>Temple Booking Requests</span>
+						<SidebarMenuButton
+							className="gap-3 px-4 py-2.5 rounded-lg hover:bg-muted/60 transition-all"
+							isActive={pathname === "/admin/temple-bookings"}
+							asChild
+						>
+							<Link href="/admin/temple-bookings">
+								<Building2 className="h-5 w-5 text-cyan-500" />
+								<span>Temple Booking Requests</span>
+							</Link>
 						</SidebarMenuButton>
 					</SidebarMenuItem>
 
 					<SidebarMenuItem>
-						<SidebarMenuButton className="gap-3 px-4 py-2.5 rounded-lg hover:bg-muted/60 transition-all">
-							<Building2 className="h-5 w-5 text-cyan-500" />
-							<span>Dharamshala Booking Requests</span>
+						<SidebarMenuButton
+							className="gap-3 px-4 py-2.5 rounded-lg hover:bg-muted/60 transition-all"
+							isActive={pathname === "/admin/dharamshala-bookings"}
+							asChild
+						>
+							<Link href="/admin/dharamshala-bookings">
+								<Building2 className="h-5 w-5 text-cyan-500" />
+								<span>Dharamshala Booking Requests</span>
+							</Link>
 						</SidebarMenuButton>
 					</SidebarMenuItem>
 
@@ -253,6 +289,32 @@ export function AdminSidebar({ className }: { className?: string }) {
 							<LayoutDashboard className="h-5 w-5 text-amber-500" />
 							<Link href="/admin/homepage" className="flex items-center gap-2">
 								<span>Homepage</span>
+							</Link>
+						</SidebarMenuButton>
+					</SidebarMenuItem>
+
+					<SidebarMenuItem>
+						<SidebarMenuButton
+							className="gap-3 px-4 py-2.5 rounded-lg hover:bg-muted/60 transition-all"
+							isActive={pathname.startsWith("/admin/legal")}
+							asChild
+						>
+							<Link href="/admin/legal">
+								<FileText className="h-5 w-5 text-slate-500" />
+								<span>Legal Pages</span>
+							</Link>
+						</SidebarMenuButton>
+					</SidebarMenuItem>
+
+					<SidebarMenuItem>
+						<SidebarMenuButton
+							className="gap-3 px-4 py-2.5 rounded-lg hover:bg-muted/60 transition-all"
+							isActive={pathname === "/admin/footer"}
+							asChild
+						>
+							<Link href="/admin/footer">
+								<Settings className="h-5 w-5 text-gray-500" />
+								<span>Footer</span>
 							</Link>
 						</SidebarMenuButton>
 					</SidebarMenuItem>

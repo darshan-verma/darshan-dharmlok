@@ -23,8 +23,8 @@ export interface HotelSearchRequest {
 	 */
 	GuestNationality: string;
 
-	/** Number of rooms being searched for */
-	NoOfRooms: number;
+	/** Number of rooms being searched for (prefer Filters.NoOfRooms per TBO guidance) */
+	NoOfRooms?: number;
 
 	/** Contains an array of occupancy for each room */
 	PaxRooms: PaxRoom[];
@@ -126,10 +126,12 @@ export function buildHotelSearchRequest(params: {
 		CheckOut: formatDate(params.checkOut),
 		HotelCodes: params.hotelCodes.join(","),
 		GuestNationality: params.guestNationality,
-		NoOfRooms: params.rooms.length,
 		PaxRooms: convertToPaxRooms(params.rooms),
-		IsDetailedResponse: params.isDetailedResponse ?? false,
-		Filters: params.filters,
+		IsDetailedResponse: params.isDetailedResponse ?? true,
+		Filters: params.filters ?? {
+			Refundable: false,
+			NoOfRooms: 0,
+		},
 	};
 }
 

@@ -7,7 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Star, MapPin, CheckCircle, Utensils, Loader2 } from "lucide-react";
 import type { Room } from "@/types/hotelApi";
-import { formatTravelPriceInr } from "@/lib/formatTravelPrice";
+import {
+	formatExactFareInr,
+	formatTravelPriceInr,
+	stayCoverageLabel,
+} from "@/lib/formatTravelPrice";
+import { hotelRoomPrice, tboRoomNames } from "@/lib/tboHotelSession";
 
 interface HotelCardProps {
 	hotelCode: string;
@@ -28,6 +33,10 @@ interface HotelCardProps {
 	priceRange?: { min: number; max: number };
 	roomCount?: number;
 	source?: "TBO" | "TRIPJACK";
+	nights?: number;
+	roomsRequested?: number;
+	adults?: number;
+	childCount?: number;
 }
 
 function HotelCard({
@@ -45,18 +54,25 @@ function HotelCard({
 	priceRange,
 	roomCount,
 	source,
+	nights = 1,
+	roomsRequested,
+	adults = 1,
+	childCount = 0,
 }: HotelCardProps) {
 	const [imageFailed, setImageFailed] = useState(false);
 	useEffect(() => {
 		setImageFailed(false);
 	}, [hotelImage]);
 
-	const totalPrice = room.TotalFare + room.TotalTax;
+	const isTbo = source !== "TRIPJACK";
+	const totalPrice = hotelRoomPrice(room, source);
 	const displayPrice = priceRange ? priceRange.min : totalPrice;
+	const formatPrice = isTbo ? formatExactFareInr : formatTravelPriceInr;
+	const roomsLabelCount = roomsRequested || room.Name?.length || 1;
 
 	// Parse inclusions
 	const inclusions = room.Inclusion ? room.Inclusion.split(",") : [];
-	const promotions = room.RoomPromotion || [];
+	const promotions = [...new Set(room.RoomPromotion || [])];
 
 	return (
 		<Card className="overflow-hidden hover:shadow-lg transition-shadow">
@@ -117,9 +133,9 @@ function HotelCard({
 										</Badge>
 									)}
 								</div>
-								{starRating && starRating > 0 && (
+								{Number.isFinite(starRating) && starRating > 0 && (
 									<div className="flex items-center gap-2 mb-2">
-										{Array.from({ length: starRating }).map((_, i) => (
+										{Array.from({ length: Math.min(5, Math.round(starRating)) }).map((_, i) => (
 											<Star
 												key={i}
 												className="w-4 h-4 fill-yellow-400 text-yellow-400"
@@ -137,15 +153,14 @@ function HotelCard({
 
 							{/* Room Count or Room Name */}
 							<div className="mb-3">
+								<p className="text-sm font-medium text-gray-700">
+									{isTbo ? tboRoomNames(room.Name) : room.Name?.[0]}
+								</p>
 								{roomCount && roomCount > 1 ? (
-									<p className="text-sm font-medium text-gray-700">
+									<p className="text-xs text-gray-500">
 										{roomCount} room options available
 									</p>
-								) : (
-									<p className="text-sm font-medium text-gray-700">
-										{room.Name[0]}
-									</p>
-								)}
+								) : null}
 							</div>
 
 							{/* Inclusions */}
@@ -159,10 +174,10 @@ function HotelCard({
 										<span>{inclusion.trim()}</span>
 									</div>
 								))}
-								{room.MealType && room.MealType !== "Room_Only" && (
+								{room.MealType && (isTbo || room.MealType !== "Room_Only") && (
 									<div className="flex items-center gap-2 text-sm text-blue-600">
 										<Utensils className="w-4 h-4" />
-										<span>{room.MealType.replace("_", " ")}</span>
+										<span>{room.MealType.replace(/_/g, " ")}</span>
 									</div>
 								)}
 							</div>
@@ -220,29 +235,40 @@ function HotelCard({
 										<div>
 											<span className="text-sm text-gray-600">from </span>
 											<span className="text-2xl font-bold text-gray-900">
-												₹ {formatTravelPriceInr(priceRange.min)}
+												₹ {formatPrice(priceRange.min)}
 											</span>
 										</div>
 									) : (
 										<span className="text-2xl font-bold text-gray-900">
-											₹ {formatTravelPriceInr(displayPrice)}
+											₹ {formatPrice(displayPrice)}
 										</span>
 									)}
 								</div>
-								{priceRange && priceRange.min !== priceRange.max ? (
+								{isTbo ? (
+									<div className="mb-4">
+										<p className="text-sm font-semibold text-gray-800">
+											Total price for entire stay
+										</p>
+										<p className="text-xs text-gray-600">
+											{stayCoverageLabel(nights, roomsLabelCount, adults, childCount)}
+										</p>
+										<p className="text-xs text-gray-500">All taxes & fees included</p>
+									</div>
+								) : priceRange && priceRange.min !== priceRange.max ? (
 									<p className="text-xs text-gray-600 mb-1">
 										Price varies by room type
 									</p>
 								) : (
 									<p className="text-xs text-gray-600 mb-1">
-										+ ₹ {formatTravelPriceInr(room.TotalTax)}{" "}
-										taxes & fees
+										+ ₹ {formatPrice(room.TotalTax)} taxes & fees
 									</p>
 								)}
-								<p className="text-sm text-gray-700 mb-4">
-									Per Night for {room.RoomID?.length || 1} Room
-									{room.RoomID?.length > 1 ? "s" : ""}
-								</p>
+								{isTbo ? null : (
+									<p className="text-sm text-gray-700 mb-4">
+										Per Night for {room.RoomID?.length || 1} Room
+										{room.RoomID?.length > 1 ? "s" : ""}
+									</p>
+								)}
 
 								<Button
 									onClick={() => onBookClick(hotelCode)}

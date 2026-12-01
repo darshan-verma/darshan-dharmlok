@@ -13,6 +13,7 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from "@/components/ui/dialog";
+import { BookingRequestDialog } from "@/components/booking/BookingRequestDialog";
 
 interface Event {
 	id: string;
@@ -46,6 +47,7 @@ export default function EventDetailsPage() {
 	const [error, setError] = useState<string | null>(null);
 	const [selectedImageIndex, setSelectedImageIndex] = useState(0);
 	const [isBooking, setIsBooking] = useState(false);
+	const [requestOpen, setRequestOpen] = useState(false);
 	const [bannerImageSrc, setBannerImageSrc] = useState<string>("");
 	const [failedImages, setFailedImages] = useState<Set<string>>(new Set());
 
@@ -108,6 +110,7 @@ export default function EventDetailsPage() {
 			window.open(event.bookingUrl, "_blank");
 			setTimeout(() => setIsBooking(false), 1000);
 		}
+		setRequestOpen(true);
 	};
 
 	const allImages = event
@@ -414,7 +417,7 @@ export default function EventDetailsPage() {
 								)}
 								<button
 									onClick={handleBook}
-									disabled={isBooking || !event.bookingUrl}
+									disabled={isBooking}
 									className="w-full py-3 px-4 rounded-xl font-semibold text-white bg-primary hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
 								>
 									{isBooking ? (
@@ -428,7 +431,7 @@ export default function EventDetailsPage() {
 								</button>
 								{!event.bookingUrl && (
 									<p className="text-sm text-gray-500 mt-2 text-center">
-										Booking URL not available
+										Submit a booking request and our team will confirm.
 									</p>
 								)}
 							</div>
@@ -450,7 +453,7 @@ export default function EventDetailsPage() {
 							</div>
 							<button
 								onClick={handleBook}
-								disabled={isBooking || !event.bookingUrl}
+								disabled={isBooking}
 								className="px-6 py-3 rounded-xl font-semibold text-white bg-primary hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
 							>
 								{isBooking ? (
@@ -466,6 +469,14 @@ export default function EventDetailsPage() {
 					</div>
 				</div>
 			)}
+
+			<BookingRequestDialog
+				open={requestOpen}
+				onOpenChange={setRequestOpen}
+				type="event"
+				targetId={event.id}
+				targetName={event.title}
+			/>
 
 			<Footer />
 		</div>

@@ -52,6 +52,9 @@ export async function POST(req: NextRequest) {
 			if (childAge.length !== children) {
 				return bad("childAge length must match children count");
 			}
+			if (childAge.some((a) => !Number.isInteger(a) || a < 1 || a > 17)) {
+				return bad("Each child age must be between 1 and 17");
+			}
 		}
 		rooms.push({
 			adults,
@@ -68,6 +71,19 @@ export async function POST(req: NextRequest) {
 		return bad("cityCode or destination is required");
 	}
 
+	const hotelCodes = Array.isArray(body.hotelCodes)
+		? body.hotelCodes
+				.map((c) => String(c ?? "").trim())
+				.filter(Boolean)
+				.slice(0, 100)
+		: typeof body.hotelCodes === "string"
+			? body.hotelCodes
+					.split(",")
+					.map((c) => c.trim())
+					.filter(Boolean)
+					.slice(0, 100)
+			: [];
+
 	const mode =
 		body.mode === "tbo" || body.mode === "tripjack" || body.mode === "all"
 			? body.mode
@@ -76,6 +92,7 @@ export async function POST(req: NextRequest) {
 	const payload: UnifiedHotelSearchRequest = {
 		...(cityCode ? { cityCode } : {}),
 		...(destination ? { destination } : {}),
+		...(hotelCodes.length > 0 ? { hotelCodes } : {}),
 		checkIn,
 		checkOut,
 		rooms,

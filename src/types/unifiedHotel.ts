@@ -18,6 +18,11 @@ export type UnifiedHotelSearchRequest = {
 	cityCode?: string;
 	/** Canonical destination label — resolved via Destination + SupplierCityMapping when populated */
 	destination?: string;
+	/**
+	 * Optional TBO hotel-code search. When set, Search uses only these codes
+	 * (hotel-base search) instead of the full city catalog.
+	 */
+	hotelCodes?: string[];
 	checkIn: string;
 	checkOut: string;
 	rooms: UnifiedHotelSearchRoom[];

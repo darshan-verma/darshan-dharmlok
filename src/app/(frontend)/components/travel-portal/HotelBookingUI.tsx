@@ -11,6 +11,10 @@ interface City {
 	name: string;
 	country: string;
 	code?: string;
+	type?: "country" | "city" | "hotel";
+	hotelCode?: string;
+	cityCode?: string;
+	countryCode?: string;
 }
 
 interface PriceRange {
@@ -63,7 +67,11 @@ export default function HotelBookingUI() {
 		// Prepare search parameters for the API
 		const searchParams = new URLSearchParams();
 		searchParams.set("location", location.name);
-		searchParams.set("locationCode", location.code || "");
+		const cityCode = location.cityCode || location.code || "";
+		if (cityCode) searchParams.set("locationCode", cityCode);
+		if (location.type === "hotel" && location.hotelCode) {
+			searchParams.set("hotelCode", location.hotelCode);
+		}
 		searchParams.set("checkIn", formatDate(checkInDate));
 		searchParams.set("checkOut", formatDate(checkOutDate));
 		searchParams.set("guestNationality", guestNationality);
@@ -71,6 +79,8 @@ export default function HotelBookingUI() {
 		searchParams.set("priceMin", String(priceRange.min));
 		searchParams.set("priceMax", String(priceRange.max));
 		searchParams.set("withPets", String(travellingWithPets));
+		searchParams.set("tboOnly", "1");
+		searchParams.set("uat", "1");
 
 		// Add room configurations
 		rooms.forEach((room, index) => {
@@ -192,15 +202,15 @@ export default function HotelBookingUI() {
 						</div>
 						<div className="flex flex-wrap items-center justify-center gap-2">
 							{[
-								"Mumbai, India",
-								"Dubai, United Arab Emirates",
-								"Bangkok, Thailand",
-							].map((dest) => (
+								{ dest: "Mumbai, India", code: "144306" },
+								{ dest: "Dubai, United Arab Emirates", code: "115936" },
+								{ dest: "Bangkok, Thailand", code: "144092" },
+							].map(({ dest, code }) => (
 								<button
 									key={dest}
 									onClick={() => {
 										const [city, country] = dest.split(", ");
-										setLocation({ name: city, country, code: "" });
+										setLocation({ name: city, country, code });
 									}}
 									className="px-4 py-2 bg-gray-100 hover:bg-gray-200 rounded-full text-xs text-gray-700 transition-colors"
 								>

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useSession } from "next-auth/react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import HotelGuestTripSummary from "@/components/travel-portal/HotelGuestTripSummary";
@@ -16,8 +16,15 @@ import {
 } from "@/components/ui/select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Users, Mail, Phone, AlertCircle } from "lucide-react";
-import { formatTravelPriceInr } from "@/lib/formatTravelPrice";
+import { formatExactFareInr, formatTravelPriceInr } from "@/lib/formatTravelPrice";
 import { cn } from "@/lib/utils";
+import {
+	nameLimits,
+	TBO_CHILD_TITLES,
+	TBO_TITLES,
+	validateTboGuests,
+	type TboValidationInfo,
+} from "@/lib/tboGuestValidation";
 
 /** Consistent field spacing — avoids cramped labels/placeholders in guest forms */
 const GUEST_FIELD = "flex flex-col gap-2";
@@ -35,6 +42,7 @@ interface TravellerFormData {
 	lN: string;
 	pan?: string;
 	pNum?: string;
+	age?: number;
 }
 
 interface RoomTravellerData {
@@ -50,6 +58,7 @@ interface DeliveryData {
 interface RoomConfig {
 	adults: number;
 	children: number;
+	childrenAges?: number[];
 }
 
 interface TripjackHotelGuestFormProps {
@@ -65,6 +74,10 @@ interface TripjackHotelGuestFormProps {
 	currency: string;
 	showHoldBooking?: boolean;
 	submitLabel?: string;
+	/** TBO: Mr/Ms/Mrs titles, PreBook ValidationInfo name rules, child ages on payload */
+	tboMode?: boolean;
+	tboValidationInfo?: TboValidationInfo | null;
+	submitDisabled?: boolean;
 	onSubmit: (data: {
 		roomTravellerInfo: RoomTravellerData[];
 		deliveryInfo: DeliveryData;
@@ -81,6 +94,19 @@ function leadAdultIndex(travellers: TravellerFormData[]): number {
 	return travellers.findIndex((t) => t.pt === "ADULT");
 }
 
+function roomPaxLabel(travellers: { pt: string; age?: number }[]): string {
+	const adults = travellers.filter((t) => t.pt === "ADULT").length;
+	const kids = travellers.filter((t) => t.pt === "CHILD");
+	const ages = kids.map((k) => k.age).filter((a): a is number => a != null);
+	return `${adults} Adult${adults !== 1 ? "s" : ""}${
+		kids.length
+			? `, ${kids.length} Child${kids.length !== 1 ? "ren" : ""}${
+					ages.length ? ` (${ages.join(", ")} yrs)` : ""
+				}`
+			: ""
+	}`;
+}
+
 export default function TripjackHotelGuestForm({
 	rooms,
 	checkIn = null,
@@ -94,15 +120,22 @@ export default function TripjackHotelGuestForm({
 	currency,
 	showHoldBooking = true,
 	submitLabel,
+	tboMode = false,
+	tboValidationInfo = null,
+	submitDisabled = false,
 	onSubmit,
 	isSubmitting,
 }: TripjackHotelGuestFormProps) {
+	const adultTitles: readonly string[] = tboMode ? TBO_TITLES : ADULT_TITLES;
+	const childTitles: readonly string[] = tboMode ? TBO_CHILD_TITLES : CHILD_TITLES;
+	const nameMax = tboMode ? nameLimits(tboValidationInfo).max : undefined;
 	const { data: session } = useSession();
 	const [roomTravellers, setRoomTravellers] = useState<RoomTravellerData[]>([]);
 	const [email, setEmail] = useState("");
 	const [phone, setPhone] = useState("");
 	const [dialCode, setDialCode] = useState("+91");
 	const [errors, setErrors] = useState<string[]>([]);
+	const errorsRef = useRef<HTMLDivElement>(null);
 	const [isHoldBooking, setIsHoldBooking] = useState(false);
 
 	const totalAdults = adultsCount ?? rooms.reduce((s, r) => s + r.adults, 0);
@@ -125,12 +158,18 @@ export default function TripjackHotelGuestForm({
 				travellers.push({ ti: "Mr", pt: "ADULT", fN: "", lN: "" });
 			}
 			for (let i = 0; i < room.children; i++) {
-				travellers.push({ ti: "Master", pt: "CHILD", fN: "", lN: "" });
+				travellers.push({
+					ti: tboMode ? "Mr" : "Master",
+					pt: "CHILD",
+					fN: "",
+					lN: "",
+					...(room.childrenAges?.[i] != null && { age: room.childrenAges[i] }),
+				});
 			}
 			return { travellerInfo: travellers };
 		});
 		setRoomTravellers(initial);
-	}, [rooms]);
+	}, [rooms, tboMode]);
 
 	const updateTraveller = (
 		roomIdx: number,
@@ -154,6 +193,28 @@ export default function TripjackHotelGuestForm({
 
 	const validate = (): string[] => {
 		const errs: string[] = [];
+		if (tboMode) {
+			const roomsForCheck = roomTravellers.map((room) => {
+				const leadPan = room.travellerInfo.find(
+					(t) => t.pt === "ADULT" && t.pan?.trim(),
+				)?.pan;
+				return {
+					travellerInfo: room.travellerInfo.map((t) =>
+						t.pt === "ADULT" && !t.pan?.trim() && leadPan
+							? { ...t, pan: leadPan }
+							: t,
+					),
+				};
+			});
+			errs.push(...validateTboGuests(roomsForCheck, tboValidationInfo));
+			if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+				errs.push("A valid email address is required");
+			}
+			if (!phone.trim() || !/^\d{10}$/.test(phone.trim())) {
+				errs.push("A valid 10-digit phone number is required");
+			}
+			return errs;
+		}
 
 		// Validate travellers
 		const leadNames = new Set<string>();
@@ -223,28 +284,32 @@ export default function TripjackHotelGuestForm({
 		const validationErrors = validate();
 		setErrors(validationErrors);
 
-		if (validationErrors.length > 0) return;
+		if (validationErrors.length > 0) {
+			requestAnimationFrame(() =>
+				errorsRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }),
+			);
+			return;
+		}
 
 		const roomTravellerInfo = roomTravellers.map((room) => ({
-			travellerInfo: room.travellerInfo.map((t, ti) => {
-				const leadIdx = leadAdultIndex(room.travellerInfo);
+			travellerInfo: room.travellerInfo.map((t) => {
+				const lead = room.travellerInfo.find(
+					(g) => g.pt === "ADULT" && g.pan?.trim(),
+				);
 				const base: TravellerFormData = {
 					ti: t.ti,
 					pt: t.pt,
 					fN: t.fN.trim(),
 					lN: t.lN.trim(),
 				};
-				if (
-					panRequired &&
-					t.pt === "ADULT" &&
-					ti === leadIdx &&
-					t.pan?.trim()
-				) {
-					base.pan = t.pan.trim().toUpperCase();
+				if (panRequired && t.pt === "ADULT") {
+					const pan = (t.pan?.trim() || lead?.pan || "").toUpperCase();
+					if (pan) base.pan = pan;
 				}
 				if (passportRequired && t.pNum?.trim()) {
 					base.pNum = t.pNum.trim().toUpperCase();
 				}
+				if (t.pt === "CHILD" && t.age != null) base.age = t.age;
 				return base;
 			}),
 		}));
@@ -268,7 +333,21 @@ export default function TripjackHotelGuestForm({
 				rooms={totalRooms}
 				adults={totalAdults}
 				childCount={totalChildren}
+				roomBreakdown={roomTravellers.map((r) => roomPaxLabel(r.travellerInfo))}
 			/>
+
+			{tboMode && (
+				<p className="text-xs text-gray-600 rounded-md border bg-gray-50 px-3 py-2">
+					Enter names exactly as on a government ID. Letters only
+					{tboValidationInfo?.SpaceAllowed ? "" : ", no spaces"}
+					{tboValidationInfo?.SpecialCharAllowed ? "" : ", no special characters"}
+					; {nameLimits(tboValidationInfo).min}–{nameLimits(tboValidationInfo).max}{" "}
+					characters per name.
+					{tboValidationInfo?.SamePaxNameAllowed
+						? ""
+						: " Each guest must have a unique name."}
+				</p>
+			)}
 
 			{/* Guest Details per Room */}
 			{roomTravellers.map((room, roomIdx) => (
@@ -277,21 +356,34 @@ export default function TripjackHotelGuestForm({
 						<CardTitle className="flex items-center gap-2 text-lg">
 							<Users className="w-5 h-5" />
 							Room {roomIdx + 1} — Guest Details
+							<span className="text-sm font-normal text-gray-500">
+								({roomPaxLabel(room.travellerInfo)})
+							</span>
 						</CardTitle>
 					</CardHeader>
 					<CardContent className="space-y-6">
 						{room.travellerInfo.map((traveller, travIdx) => {
 							const titles =
-								traveller.pt === "CHILD" ? CHILD_TITLES : ADULT_TITLES;
+								traveller.pt === "CHILD" ? childTitles : adultTitles;
 							return (
 								<div
 									key={travIdx}
 									className="border rounded-lg p-4 space-y-4 bg-gray-50"
 								>
 									<p className="text-sm font-medium text-gray-700">
-										{traveller.pt === "ADULT" ? "Adult" : "Child"} {travIdx + 1}
+										{traveller.pt === "ADULT" ? "Adult" : "Child"}{" "}
+										{
+											room.travellerInfo
+												.slice(0, travIdx + 1)
+												.filter((x) => x.pt === traveller.pt).length
+										}
 										{travIdx === 0 && traveller.pt === "ADULT" && (
 											<span className="text-blue-600 ml-1">(Lead Guest)</span>
+										)}
+										{traveller.pt === "CHILD" && traveller.age != null && (
+											<span className="text-gray-500 ml-1">
+												(age {traveller.age})
+											</span>
 										)}
 									</p>
 									<div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -329,6 +421,7 @@ export default function TripjackHotelGuestForm({
 													)
 												}
 												placeholder="First name"
+												maxLength={nameMax}
 												required
 											/>
 										</div>
@@ -346,18 +439,19 @@ export default function TripjackHotelGuestForm({
 													)
 												}
 												placeholder="Last name"
+												maxLength={nameMax}
 												required
 											/>
 										</div>
 									</div>
 
-									{/* Conditional PAN */}
-									{panRequired &&
-										traveller.pt === "ADULT" &&
-										travIdx === leadAdultIndex(room.travellerInfo) && (
+									{panRequired && traveller.pt === "ADULT" && (
 										<div className={cn(GUEST_FIELD, "max-w-sm")}>
 											<Label className={GUEST_LABEL}>
-												PAN Number (lead guest)
+												PAN Number
+												{travIdx === leadAdultIndex(room.travellerInfo)
+													? " (lead guest)"
+													: ""}
 											</Label>
 											<Input
 												className={GUEST_INPUT}
@@ -372,11 +466,23 @@ export default function TripjackHotelGuestForm({
 															.replace(/[^A-Z0-9]/g, ""),
 													)
 												}
-												placeholder="ABCDE1234F"
+												placeholder="ABCPT1234F"
 												maxLength={10}
 												autoComplete="off"
-												required
+												required={
+													travIdx === leadAdultIndex(room.travellerInfo)
+												}
+												aria-label={`PAN of adult ${
+													room.travellerInfo
+														.slice(0, travIdx + 1)
+														.filter((x) => x.pt === "ADULT").length
+												} in room ${roomIdx + 1}`}
 											/>
+											<p className="text-xs text-gray-500">
+												Personal PAN of this guest. The 4th character must be P,
+												and the 5th character must be the first letter of the
+												last name. A sample PAN is rejected.
+											</p>
 										</div>
 									)}
 
@@ -496,7 +602,7 @@ export default function TripjackHotelGuestForm({
 
 			{/* Validation Errors */}
 			{errors.length > 0 && (
-				<Alert variant="destructive">
+				<Alert variant="destructive" ref={errorsRef}>
 					<AlertCircle className="h-4 w-4" />
 					<AlertDescription>
 						<ul className="list-disc list-inside space-y-1">
@@ -516,7 +622,7 @@ export default function TripjackHotelGuestForm({
 					<p className="text-sm text-gray-600">Total Amount</p>
 					<p className="text-2xl font-bold text-blue-600">
 						{currency === "INR"
-							? `₹${formatTravelPriceInr(totalAmount)}`
+							? `₹${tboMode ? formatExactFareInr(totalAmount) : formatTravelPriceInr(totalAmount)}`
 							: `${currency} ${Math.round(totalAmount).toLocaleString("en-US", { maximumFractionDigits: 0 })}`}
 					</p>
 				</div>
@@ -524,7 +630,7 @@ export default function TripjackHotelGuestForm({
 					type="submit"
 					size="lg"
 					className="bg-blue-600 hover:bg-blue-700 px-8"
-					disabled={isSubmitting}
+					disabled={isSubmitting || submitDisabled}
 				>
 					<Phone className="w-4 h-4 mr-2" />
 					{isSubmitting

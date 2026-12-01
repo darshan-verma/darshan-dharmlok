@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { revalidateHomepage } from "@/lib/revalidate-site";
 
 // PATCH /api/homepage/hero/reorder - body: { order: string[] } (slide ids in desired order)
 export async function PATCH(req: NextRequest) {
@@ -25,6 +26,7 @@ export async function PATCH(req: NextRequest) {
     const slides = await prisma.homepageHeroSlide.findMany({
       orderBy: { sortOrder: "asc" },
     });
+    revalidateHomepage();
     return NextResponse.json({
       slides: slides.map((s) => ({
         id: s.id,

@@ -11,8 +11,10 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card";
-import { Upload, X, Play } from "lucide-react";
+import { Link2, Upload, X, Play } from "lucide-react";
 import { toast } from "@/lib/toast";
+import { isYouTubeUrl } from "@/lib/youtube";
+import { VideoEmbed } from "@/components/shared/VideoEmbed";
 import { YogaSession } from "./BookYogaTable";
 
 interface VideoUploadTabProps {
@@ -28,6 +30,7 @@ export default function VideoUploadTab({
 }: VideoUploadTabProps) {
 	const [videos, setVideos] = useState<string[]>(session.videos || []);
 	const [uploading, setUploading] = useState(false);
+	const [youtubeUrl, setYoutubeUrl] = useState("");
 
 	const handleVideoUpload = async (
 		event: React.ChangeEvent<HTMLInputElement>
@@ -56,26 +59,42 @@ export default function VideoUploadTab({
 			});
 
 			const uploadedUrls = await Promise.all(uploadPromises);
-			// Filter out any null or undefined URLs
 			const validUrls = uploadedUrls.filter(
 				(url) => url && typeof url === "string"
 			);
 
-			const newVideos = [...videos, ...validUrls];
-			setVideos(newVideos);
-
+			setVideos([...videos, ...validUrls]);
 			toast.success("Videos uploaded successfully");
 		} catch (error) {
 			console.error("Upload error:", error);
 			toast.error("Failed to upload videos");
 		} finally {
 			setUploading(false);
+			event.target.value = "";
 		}
 	};
 
+	const handleAddYoutubeLink = () => {
+		const trimmed = youtubeUrl.trim();
+		if (!trimmed) {
+			toast.error("Enter a YouTube URL");
+			return;
+		}
+		if (!isYouTubeUrl(trimmed)) {
+			toast.error("Enter a valid YouTube link");
+			return;
+		}
+		if (videos.includes(trimmed)) {
+			toast.error("This YouTube link is already added");
+			return;
+		}
+		setVideos([...videos, trimmed]);
+		setYoutubeUrl("");
+		toast.success("YouTube link added");
+	};
+
 	const handleRemoveVideo = (index: number) => {
-		const newVideos = videos.filter((_, i) => i !== index);
-		setVideos(newVideos);
+		setVideos(videos.filter((_, i) => i !== index));
 	};
 
 	const handleSave = () => {
@@ -84,7 +103,6 @@ export default function VideoUploadTab({
 
 	return (
 		<div className="space-y-6">
-			{/* Videos Section */}
 			<Card>
 				<CardHeader>
 					<CardTitle className="flex items-center gap-2">
@@ -92,11 +110,10 @@ export default function VideoUploadTab({
 						Videos
 					</CardTitle>
 					<CardDescription>
-						Upload and manage yoga session videos
+						Upload video files or paste YouTube links for this yoga session
 					</CardDescription>
 				</CardHeader>
 				<CardContent className="space-y-4">
-					{/* Upload Button */}
 					<div>
 						<Label htmlFor="video-upload" className="cursor-pointer">
 							<div className="flex items-center gap-2 p-4 border-2 border-dashed border-gray-300 rounded-lg hover:border-gray-400 transition-colors">
@@ -115,18 +132,47 @@ export default function VideoUploadTab({
 						/>
 					</div>
 
-					{/* Videos List */}
+					<div className="space-y-2">
+						<Label htmlFor="youtube-url">YouTube Link</Label>
+						<div className="flex gap-2">
+							<Input
+								id="youtube-url"
+								value={youtubeUrl}
+								onChange={(e) => setYoutubeUrl(e.target.value)}
+								placeholder="https://www.youtube.com/watch?v=..."
+								onKeyDown={(e) => {
+									if (e.key === "Enter") {
+										e.preventDefault();
+										handleAddYoutubeLink();
+									}
+								}}
+							/>
+							<Button
+								type="button"
+								variant="outline"
+								onClick={handleAddYoutubeLink}
+							>
+								<Link2 className="h-4 w-4 mr-2" />
+								Add
+							</Button>
+						</div>
+					</div>
+
 					{videos.length > 0 ? (
 						<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 							{videos.map((video, index) => (
 								<div
-									key={index}
+									key={`${video}-${index}`}
 									className="relative group border rounded-lg p-4"
 								>
 									<div className="flex items-center gap-3">
 										<Play className="h-8 w-8 text-gray-400" />
-										<div className="flex-1">
-											<p className="text-sm font-medium">Video {index + 1}</p>
+										<div className="flex-1 min-w-0">
+											<p className="text-sm font-medium">
+												{isYouTubeUrl(video)
+													? `YouTube ${index + 1}`
+													: `Video ${index + 1}`}
+											</p>
 											<p className="text-xs text-gray-500 truncate">{video}</p>
 										</div>
 										<Button
@@ -138,13 +184,11 @@ export default function VideoUploadTab({
 											<X className="h-4 w-4" />
 										</Button>
 									</div>
-									{/* Video Preview */}
-									<div className="mt-3">
-										<video
-											src={video}
-											controls
-											className="w-full h-32 object-cover rounded-lg"
-											preload="metadata"
+									<div className="mt-3 aspect-video overflow-hidden rounded-lg">
+										<VideoEmbed
+											url={video}
+											title={`Yoga video ${index + 1}`}
+											className="h-full w-full"
 										/>
 									</div>
 								</div>
@@ -152,8 +196,7 @@ export default function VideoUploadTab({
 						</div>
 					) : (
 						<p className="text-sm text-gray-500 text-center py-8">
-							No videos uploaded yet. Click &quot;Upload Videos&quot; to add
-							some.
+							No videos yet. Upload a file or add a YouTube link.
 						</p>
 					)}
 
@@ -165,7 +208,6 @@ export default function VideoUploadTab({
 				</CardContent>
 			</Card>
 
-			{/* Action Buttons */}
 			<div className="flex justify-end gap-2 pt-4">
 				{onCancel && (
 					<Button variant="outline" onClick={onCancel}>

@@ -57,6 +57,16 @@ export async function POST(request: NextRequest) {
 			);
 		}
 
+		if (body.rooms.length > 6) {
+			return NextResponse.json(
+				{
+					success: false,
+					error: "Maximum 6 rooms (PaxRooms) allowed per Search request",
+				},
+				{ status: 400 }
+			);
+		}
+
 		// Validate each room configuration
 		for (const [index, room] of body.rooms.entries()) {
 			if (!room.adults || room.adults < 1 || room.adults > 8) {

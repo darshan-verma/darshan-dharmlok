@@ -6,8 +6,8 @@ const SESSION_DURATION_MS = 15 * 60 * 1000; // 15 minutes
 const WARNING_THRESHOLD_MS = 3 * 60 * 1000; // warn at 3 minutes remaining
 
 /**
- * Tracks a TripJack search session countdown.
- * Sessions last ~15 minutes (searchId is non-renewable).
+ * Tracks a search session countdown.
+ * TripJack sessions last ~15 minutes (searchId is non-renewable); TBO hotel sessions 40 minutes.
  *
  * Returns:
  *   - remainingMs: ms left in the session (0 when expired)
@@ -17,15 +17,21 @@ const WARNING_THRESHOLD_MS = 3 * 60 * 1000; // warn at 3 minutes remaining
  *   - startSession: call when a new search/detail fetch completes
  *   - clearSession: call to reset (e.g. on new search)
  */
-export function useSearchSession() {
+export function useSearchSession(durationMs: number = SESSION_DURATION_MS) {
+	const SESSION_DURATION_MS = durationMs;
 	const [startedAt, setStartedAt] = useState<number | null>(null);
 	const [remainingMs, setRemainingMs] = useState(SESSION_DURATION_MS);
 	const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-	const startSession = useCallback(() => {
-		setStartedAt(Date.now());
-		setRemainingMs(SESSION_DURATION_MS);
-	}, []);
+	/** Pass an earlier timestamp to resume a session started on a previous page. */
+	const startSession = useCallback(
+		(at?: number) => {
+			const start = at && at <= Date.now() ? at : Date.now();
+			setStartedAt(start);
+			setRemainingMs(Math.max(0, SESSION_DURATION_MS - (Date.now() - start)));
+		},
+		[SESSION_DURATION_MS],
+	);
 
 	const clearSession = useCallback(() => {
 		setStartedAt(null);
@@ -34,7 +40,7 @@ export function useSearchSession() {
 			clearInterval(intervalRef.current);
 			intervalRef.current = null;
 		}
-	}, []);
+	}, [SESSION_DURATION_MS]);
 
 	useEffect(() => {
 		if (!startedAt) return;
@@ -58,7 +64,7 @@ export function useSearchSession() {
 				intervalRef.current = null;
 			}
 		};
-	}, [startedAt]);
+	}, [startedAt, SESSION_DURATION_MS]);
 
 	const isExpired = startedAt !== null && remainingMs === 0;
 	const isWarning =

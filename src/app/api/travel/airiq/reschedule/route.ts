@@ -9,6 +9,14 @@ import type {
 	AiriqRescheduleItineraryInfo,
 } from "@/types/airiq";
 import { resolveIntlConnectingRescheduleRoutes } from "@/lib/airiqRescheduleHelpers";
+import { isAiriqRestEnabled } from "@/services/airiqRestAuth";
+import {
+	looksLikeAiriqRestBookingId,
+	reissuePriceRest,
+	reissueConfirmRest,
+	reissueRequestRest,
+	AiriqRestApiError,
+} from "@/lib/airiqRestClient";
 
 export async function POST(req: NextRequest) {
 	try {
@@ -36,6 +44,11 @@ export async function POST(req: NextRequest) {
 			deriveIntlConnecting,
 			tripOrigin,
 			tripDestination,
+			booking_id,
+			optionid,
+			price_id,
+			agreed_total,
+			reissueAction,
 		} = body as {
 			segmentInfo?: { baseOrigin?: string; baseDestination?: string; tripType?: string };
 			trackId?: string;
@@ -58,7 +71,69 @@ export async function POST(req: NextRequest) {
 			deriveIntlConnecting?: boolean;
 			tripOrigin?: string;
 			tripDestination?: string;
+			booking_id?: string;
+			optionid?: string;
+			price_id?: string;
+			agreed_total?: number;
+			reissueAction?: "price" | "confirm" | "request";
 		};
+
+		const restBookingId = (booking_id || airIqPNR || "").trim();
+		if (
+			isAiriqRestEnabled() &&
+			restBookingId &&
+			looksLikeAiriqRestBookingId(restBookingId) &&
+			(reissueAction || optionid || price_id)
+		) {
+			const action = reissueAction || (flag === "CONFIRM" ? "confirm" : "price");
+			if (action === "request") {
+				const requested = await reissueRequestRest({
+					booking_id: restBookingId,
+					items:
+						optionid && price_id
+							? [{ optionid, price_id }]
+							: undefined,
+					remarks: remarks?.trim(),
+				});
+				return brandedFlightJson({
+					_airiqRest: true,
+					reissue: requested,
+					status: { ResultCode: "1", Error: "", SequenceID: restBookingId },
+				});
+			}
+			if (action === "confirm") {
+				if (typeof agreed_total !== "number") {
+					return brandedFlightJson(
+						{ error: "agreed_total is required to confirm a reissue" },
+						{ status: 400 },
+					);
+				}
+				const confirmed = await reissueConfirmRest({
+					booking_id: restBookingId,
+					agreed_total,
+				});
+				return brandedFlightJson({
+					_airiqRest: true,
+					reissue: confirmed,
+					status: { ResultCode: "1", Error: "", SequenceID: restBookingId },
+				});
+			}
+			if (!optionid || !price_id) {
+				return brandedFlightJson(
+					{ error: "optionid and price_id are required to price a reissue" },
+					{ status: 400 },
+				);
+			}
+			const priced = await reissuePriceRest({
+				booking_id: restBookingId,
+				items: [{ optionid, price_id }],
+			});
+			return brandedFlightJson({
+				_airiqRest: true,
+				reissue: priced,
+				status: { ResultCode: "1", Error: "", SequenceID: restBookingId },
+			});
+		}
 
 		if (
 			!segmentInfo ||
@@ -242,7 +317,12 @@ export async function POST(req: NextRequest) {
 			err instanceof Error
 				? err.message
 				: "Reschedule request failed. Please try again.";
+		const traceId =
+			err instanceof AiriqRestApiError ? err.traceId : undefined;
 		console.error("AIRiQ Reschedule API Error:", err);
-		return brandedFlightJson({ error: message }, { status: 500 });
+		return brandedFlightJson(
+			{ error: message, traceId },
+			{ status: err instanceof AiriqRestApiError ? err.status || 500 : 500 },
+		);
 	}
 }

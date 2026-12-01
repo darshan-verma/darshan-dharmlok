@@ -34,8 +34,26 @@ import type {
 } from "@/types/tripjack";
 import { TRIPJACK_HOTEL_PRICING_SESSION_KEY } from "@/lib/tripjackPricingNormalize";
 import { getTripjackGuestNationalityCountryId } from "@/lib/tripjackHotelGuestNationality";
-import { formatTravelPriceInr } from "@/lib/formatTravelPrice";
+import {
+	formatExactFareInr,
+	formatTravelPriceInr,
+	stayCoverageLabel,
+} from "@/lib/formatTravelPrice";
 import { useSearchSession } from "@/hooks/useSearchSession";
+import { parseStarRating } from "@/lib/hotelGuestUtils";
+import {
+	buildRoomsWithAges,
+	flattenSupplements,
+	formatTboUtcDate,
+	getTboSearchStartedAt,
+	markTboSearchStarted,
+	parseChildAges,
+	clearTboSearchRooms,
+	takeTboSearchRooms,
+	TBO_SESSION_MS,
+	tboRoomNames,
+	tboSellingPrice,
+} from "@/lib/tboHotelSession";
 
 // Hotel Map Component — embeds Google Maps when API key is set (requires Maps Embed API enabled in Cloud Console)
 function HotelMap({
@@ -102,6 +120,7 @@ function HotelDetailsContent() {
 	const hotelCode = searchParams.get("hotelCode");
 	const source = searchParams.get("source");
 	const isTripjack = source === "TRIPJACK";
+	const fmtFare = isTripjack ? formatTravelPriceInr : formatExactFareInr;
 
 	// Raw TripJack static detail — used by the dedicated TripJack UI
 	const [tjDetail, setTjDetail] = useState<TripjackHotelStaticDetail | null>(
@@ -198,14 +217,14 @@ function HotelDetailsContent() {
 	const [isAttractionsOpen, setIsAttractionsOpen] = useState(false);
 	const [visibleImages, setVisibleImages] = useState(8); // Show first 8 images initially
 
-	// Search session countdown (TripJack sessions last ~15 min)
+	// Search session countdown (TripJack ~15 min; TBO 40 min from search)
 	const {
 		isExpired,
 		isWarning,
 		formattedTime,
 		startSession,
 		isActive: sessionActive,
-	} = useSearchSession();
+	} = useSearchSession(isTripjack ? undefined : TBO_SESSION_MS);
 
 	// Get search parameters
 	const checkIn = searchParams.get("checkIn");
@@ -213,6 +232,18 @@ function HotelDetailsContent() {
 	const rooms = searchParams.get("rooms");
 	const adults = searchParams.get("adults");
 	const children = searchParams.get("children");
+	const childAgesParam = searchParams.get("childAges");
+	const paxLayoutParam = searchParams.get("pax");
+	const stayNights =
+		checkIn && checkOut
+			? Math.max(
+					1,
+					Math.round(
+						(new Date(checkOut).getTime() - new Date(checkIn).getTime()) /
+							86_400_000,
+					),
+				)
+			: 1;
 
 	useEffect(() => {
 		if (!hotelCode) {
@@ -479,7 +510,7 @@ function HotelDetailsContent() {
 		}
 	};
 
-	const fetchAvailableRooms = async () => {
+	const fetchAvailableRooms = async (opts?: { forceRefresh?: boolean }) => {
 		if (!hotelCode || !checkIn || !checkOut || !rooms || !adults) return;
 
 		setIsLoadingRooms(true);
@@ -488,20 +519,22 @@ function HotelDetailsContent() {
 			const numRooms = parseInt(rooms);
 			const numAdults = parseInt(adults);
 			const numChildren = parseInt(children || "0");
-			const adultsPerRoom = Math.floor(numAdults / numRooms);
-			const childrenPerRoom = Math.floor(numChildren / numRooms);
+			const occupancy = buildRoomsWithAges(
+				numRooms,
+				numAdults,
+				parseChildAges(childAgesParam, numChildren),
+				paxLayoutParam,
+			);
 
 			if (isTripjack) {
 				// ── TripJack pricing (dynamic detail) ───────────────────────────────
-				const tjRooms = Array(numRooms)
-					.fill(null)
-					.map(() => ({
-						adults: adultsPerRoom || 1,
-						...(childrenPerRoom > 0 && {
-							children: childrenPerRoom,
-							childAge: Array(childrenPerRoom).fill(5),
-						}),
-					}));
+				const tjRooms = occupancy.map((r) => ({
+					adults: r.adults,
+					...(r.children > 0 && {
+						children: r.children,
+						childAge: r.childrenAges,
+					}),
+				}));
 
 				const correlationFromUrl = searchParams.get("correlationId");
 				const pricingCorrelation =
@@ -610,38 +643,61 @@ function HotelDetailsContent() {
 					}
 				}
 			} else {
-				// ── TBO room search ──────────────────────────────────────────────────
-				const paxRooms = Array(numRooms)
-					.fill(null)
-					.map(() => ({
-						adults: adultsPerRoom || 1,
-						children: childrenPerRoom,
-						childrenAges: Array(childrenPerRoom).fill(5),
-					}));
+				// Reuse rooms from the city/hotel Search that produced the listing.
+				// Avoids a second TBO Search when the user opens a hotel from results.
+				const stashed = opts?.forceRefresh
+					? null
+					: takeTboSearchRooms({
+							hotelCode: String(hotelCode),
+							checkIn,
+							checkOut,
+							rooms: numRooms,
+							adults: numAdults,
+							children: numChildren,
+						});
+				if (stashed) {
+					setAvailableRooms(stashed.hotelRooms as Room[]);
+					const storedStart = getTboSearchStartedAt();
+					if (!storedStart || Date.now() - storedStart >= TBO_SESSION_MS) {
+						markTboSearchStarted();
+						startSession();
+					} else {
+						startSession(storedStart);
+					}
+				} else {
+					if (opts?.forceRefresh) clearTboSearchRooms();
+					// Direct/deep link, session refresh, or stash miss — Search once.
+					const response = await fetch("/api/travel/hotel/search", {
+						method: "POST",
+						headers: { "Content-Type": "application/json" },
+						body: JSON.stringify({
+							checkIn,
+							checkOut,
+							hotelCodes: hotelCode,
+							guestNationality: "IN",
+							rooms: occupancy,
+							isDetailedResponse: true,
+							filters: {},
+						}),
+					});
 
-				const response = await fetch("/api/travel/hotel/search", {
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({
-						checkIn,
-						checkOut,
-						hotelCodes: hotelCode,
-						guestNationality: "IN",
-						rooms: paxRooms,
-						isDetailedResponse: true,
-						filters: {},
-					}),
-				});
+					const result = await response.json();
 
-				const result = await response.json();
-
-				if (result.success && result.data?.HotelResult) {
-					const hotel = result.data.HotelResult.find(
-						(h: { HotelCode: string }) =>
-							String(h.HotelCode) === String(hotelCode),
-					);
-					if (hotel && hotel.Rooms) {
-						setAvailableRooms(hotel.Rooms);
+					if (result.success && result.data?.HotelResult) {
+						const hotel = result.data.HotelResult.find(
+							(h: { HotelCode: string }) =>
+								String(h.HotelCode) === String(hotelCode),
+						);
+						if (hotel && hotel.Rooms) {
+							setAvailableRooms(hotel.Rooms);
+							const storedStart = getTboSearchStartedAt();
+							if (!storedStart || Date.now() - storedStart >= TBO_SESSION_MS) {
+								markTboSearchStarted();
+								startSession();
+							} else {
+								startSession(storedStart);
+							}
+						}
 					}
 				}
 			}
@@ -653,10 +709,18 @@ function HotelDetailsContent() {
 	};
 
 	const handleBookRoom = (room: Room) => {
+		if (isExpired) {
+			alert(
+				"Your search session has expired. Prices may have changed — refreshing rooms.",
+			);
+			setAvailableRooms([]);
+			void fetchAvailableRooms({ forceRefresh: true });
+			return;
+		}
 		// Prepare room data to pass to booking page
 		const roomData = {
 			bookingCode: room.BookingCode,
-			name: room.Name?.[0] || "Room",
+			name: tboRoomNames(room.Name) || "Room",
 			totalFare: room.TotalFare,
 			totalTax: room.TotalTax,
 			mealType: room.MealType,
@@ -664,6 +728,11 @@ function HotelDetailsContent() {
 			inclusion: room.Inclusion,
 			roomPromotion: room.RoomPromotion,
 			cancelPolicies: room.CancelPolicies,
+			...(!isTripjack && {
+				sellingPrice: tboSellingPrice(room).price,
+				recommendedSellingRate: room.RecommendedSellingRate ?? null,
+				supplements: flattenSupplements(room.Supplements),
+			}),
 		};
 
 		// Capture snapshot of hotel room selection
@@ -673,7 +742,7 @@ function HotelDetailsContent() {
 				hotelName: hotelDetails?.HotelName || "",
 				room: {
 					bookingCode: room.BookingCode,
-					name: room.Name?.[0] || "Room",
+					name: tboRoomNames(room.Name) || "Room",
 					totalFare: room.TotalFare,
 					totalTax: room.TotalTax,
 					mealType: room.MealType,
@@ -731,6 +800,8 @@ function HotelDetailsContent() {
 			rooms: rooms || "",
 			adults: adults || "",
 			children: children || "0",
+			...(childAgesParam ? { childAges: childAgesParam } : {}),
+			...(paxLayoutParam ? { pax: paxLayoutParam } : {}),
 			roomData: encodeURIComponent(JSON.stringify(roomData)),
 			...(isTripjack
 				? {
@@ -911,11 +982,7 @@ function HotelDetailsContent() {
 	const images = parseImages(hotelDetails?.Images);
 	const facilities = parseFacilities(hotelDetails?.HotelFacilities);
 	const attractions = parseAttractions(hotelDetails?.Attractions);
-	const starRating = hotelDetails?.HotelRating
-		? typeof hotelDetails.HotelRating === "number"
-			? hotelDetails.HotelRating
-			: parseInt(String(hotelDetails.HotelRating))
-		: undefined;
+	const starRating = parseStarRating(hotelDetails?.HotelRating);
 
 	// Load more images when user scrolls or clicks
 	const loadMoreImages = () => {
@@ -1006,7 +1073,7 @@ function HotelDetailsContent() {
 								onClick={() => {
 									setAvailableRooms([]);
 									setTjRawOptions([]);
-									fetchAvailableRooms();
+									void fetchAvailableRooms({ forceRefresh: true });
 								}}
 								className="underline font-semibold"
 							>
@@ -1355,7 +1422,11 @@ function HotelDetailsContent() {
 											</h2>
 											<div className="space-y-6">
 												{availableRooms.map((room, index) => {
-													const totalPrice = room.TotalFare + room.TotalTax;
+													const selling = tboSellingPrice(room);
+													const totalPrice = selling.price;
+													const supplements = flattenSupplements(
+														room.Supplements,
+													);
 													const inclusions = room.Inclusion
 														? room.Inclusion.split(",")
 														: [];
@@ -1369,14 +1440,14 @@ function HotelDetailsContent() {
 																{/* Left: Room Details */}
 																<div className="flex-1">
 																	<h3 className="text-xl font-bold text-gray-900 mb-3">
-																		{room.Name?.[0] ||
+																		{tboRoomNames(room.Name) ||
 																			`Room Option ${index + 1}`}
 																	</h3>
 
 																	{/* Room Features */}
 																	<div className="space-y-2 mb-4">
 																		{inclusions
-																			.slice(0, 5)
+																			.slice(0, isTripjack ? 5 : undefined)
 																			.map((inclusion, idx) => (
 																				<div
 																					key={idx}
@@ -1386,21 +1457,33 @@ function HotelDetailsContent() {
 																					<span>{inclusion.trim()}</span>
 																				</div>
 																			))}
-																		{inclusions.length > 5 && (
+																		{isTripjack && inclusions.length > 5 && (
 																			<p className="text-xs text-gray-500 ml-6">
 																				+{inclusions.length - 5} more amenities
 																			</p>
 																		)}
-																		{room.MealType &&
-																			room.MealType !== "Room_Only" && (
-																				<div className="flex items-center gap-2 text-sm font-medium text-blue-600 mt-3">
-																					<Utensils className="w-4 h-4" />
-																					<span>
-																						{room.MealType.replace(/_/g, " ")}
-																					</span>
-																				</div>
-																			)}
+																		{room.MealType && (
+																			<div className="flex items-center gap-2 text-sm font-medium text-blue-600 mt-3">
+																				<Utensils className="w-4 h-4" />
+																				<span>
+																					Meal: {room.MealType.replace(/_/g, " ")}
+																				</span>
+																			</div>
+																		)}
 																	</div>
+
+																	{room.RoomPromotion?.length > 0 && (
+																		<div className="mb-3 space-y-1">
+																			{[...new Set(room.RoomPromotion)].map((promo, i) => (
+																				<div
+																					key={i}
+																					className="text-xs text-blue-700 bg-blue-50 px-3 py-1.5 rounded"
+																				>
+																					{promo}
+																				</div>
+																			))}
+																		</div>
+																	)}
 
 																	{/* Cancellation Policy */}
 																	<div className="flex gap-2 mt-4">
@@ -1414,6 +1497,47 @@ function HotelDetailsContent() {
 																			</span>
 																		)}
 																	</div>
+
+																	{room.CancelPolicies?.length > 0 && (
+																		<div className="mt-3 text-xs text-gray-600">
+																			<p className="font-medium text-gray-700 mb-1">
+																				Cancellation policy
+																			</p>
+																			<ul className="space-y-0.5">
+																				{room.CancelPolicies.map((cp, i) => (
+																					<li key={i}>
+																						From{" "}
+																						{isTripjack
+																							? cp.FromDate
+																							: formatTboUtcDate(cp.FromDate)}
+																						:{" "}
+																						{cp.ChargeType === "Percentage"
+																							? `${cp.CancellationCharge}% charge`
+																							: `₹${fmtFare(cp.CancellationCharge)} charge`}
+																					</li>
+																				))}
+																			</ul>
+																		</div>
+																	)}
+
+																	{supplements.length > 0 && (
+																		<div className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+																			<p className="font-medium mb-1">
+																				Supplements (payable as noted)
+																			</p>
+																			<ul className="space-y-0.5">
+																				{supplements.map((sp, i) => (
+																					<li key={i}>
+																						{sp.Description || "Supplement"}
+																						{sp.Price != null &&
+																							` — ${sp.Currency || "INR"} ${sp.Price}`}
+																						{sp.Type === "AtProperty" &&
+																							" (pay at hotel)"}
+																					</li>
+																				))}
+																			</ul>
+																		</div>
+																	)}
 																</div>
 
 																{/* Right: Pricing & Book Button */}
@@ -1422,16 +1546,35 @@ function HotelDetailsContent() {
 																		<div className="mb-2">
 																			<span className="text-3xl font-bold text-gray-900">
 																				₹{" "}
-																				{formatTravelPriceInr(totalPrice)}
+																				{fmtFare(totalPrice)}
 																			</span>
 																		</div>
+																		{!isTripjack && (
+																			<p className="text-sm font-semibold text-gray-800">
+																				Total price for entire stay
+																			</p>
+																		)}
 																		<p className="text-xs text-gray-600 mb-1">
-																			+ ₹{" "}
-																			{formatTravelPriceInr(room.TotalTax)}{" "}
+																			Incl. ₹{" "}
+																			{fmtFare(room.TotalTax)}{" "}
 																			taxes & fees
 																		</p>
+																		{selling.rsp != null && (
+																			<p className="text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1 mb-2 inline-block">
+																				RSP (Recommended Selling Rate): ₹
+																				{fmtFare(selling.rsp)}
+																				{selling.raisedToRsp
+																					? " — customer price raised to RSP"
+																					: ""}
+																			</p>
+																		)}
 																		<p className="text-sm text-gray-700 mb-4">
-																			Per Night
+																			{stayCoverageLabel(
+																				stayNights,
+																				Number(rooms) || 1,
+																				Number(adults) || 1,
+																				Number(children) || 0,
+																			)}
 																		</p>
 																	</div>
 																	<div>
@@ -1869,7 +2012,7 @@ function HotelDetailsContent() {
 																				</span>
 																				{fee.Amount && (
 																					<span className="text-sm font-bold text-red-600">
-																						₹{formatTravelPriceInr(fee.Amount)}
+																						₹{fmtFare(fee.Amount)}
 																					</span>
 																				)}
 																			</div>
@@ -1896,7 +2039,7 @@ function HotelDetailsContent() {
 																				</span>
 																				{fee.Amount && (
 																					<span className="text-sm font-bold text-blue-600">
-																						₹{formatTravelPriceInr(fee.Amount)}
+																						₹{fmtFare(fee.Amount)}
 																					</span>
 																				)}
 																			</div>

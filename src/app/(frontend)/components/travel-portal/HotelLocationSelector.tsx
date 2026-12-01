@@ -82,6 +82,30 @@ const popularDestinations: City[] = [
 		cityCode: "100589",
 		countryCode: "IN",
 	},
+	{
+		name: "Dubai",
+		country: "United Arab Emirates",
+		code: "115936",
+		type: "city",
+		cityCode: "115936",
+		countryCode: "AE",
+	},
+	{
+		name: "Bangkok",
+		country: "Thailand",
+		code: "144092",
+		type: "city",
+		cityCode: "144092",
+		countryCode: "TH",
+	},
+	{
+		name: "London",
+		country: "United Kingdom",
+		code: "126632",
+		type: "city",
+		cityCode: "126632",
+		countryCode: "GB",
+	},
 ];
 
 export default function HotelLocationSelector({
@@ -124,7 +148,10 @@ export default function HotelLocationSelector({
 					const destinations: City[] = data.results.map(
 						(result: SearchResult) => ({
 							name: result.name,
-							country: "India", // Since we're only syncing India for now
+							country:
+								result.type === "hotel"
+									? result.countryCode
+									: result.name.split(",").pop()?.trim() || result.countryCode,
 							code: result.cityCode || result.hotelCode || result.countryCode,
 							type: result.type,
 							cityCode: result.cityCode,
@@ -258,7 +285,7 @@ export default function HotelLocationSelector({
 									{isSearching ? "Searching..." : "No destinations found"}
 								</p>
 								<p className="text-xs mt-1">
-									Try searching for cities or hotels in India
+									Try searching for a city or hotel name
 								</p>
 							</div>
 						)}

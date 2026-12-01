@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
+import { revalidateHomepage } from "@/lib/revalidate-site";
 import {
   HOMEPAGE_SECTION_KEYS,
   HOMEPAGE_SECTION_DEFAULTS,
@@ -127,6 +128,7 @@ export async function PUT(req: NextRequest) {
       where: { sectionKey },
       data: updateData,
     });
+    revalidateHomepage();
     return NextResponse.json(mapSection(updated));
   } catch (error) {
     console.error("Error updating section:", error);

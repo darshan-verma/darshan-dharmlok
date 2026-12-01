@@ -272,18 +272,24 @@ AiriqBookingClientProps) {
 			const ssrSupportedAirlines = ["AI", "UK"]; // AI = Air India, UK = Vistara
 			const isSSRSupported = ssrSupportedAirlines.includes(airlineCode);
 			const hasSeatMapAvailable = (flight as FlightResult & { _airiqSeatMapAvailable?: boolean })?._airiqSeatMapAvailable === true;
+			const isRestFlight =
+				(flight as FlightResult & {
+					_airiqOriginal?: { apiVersion?: string };
+				})?._airiqOriginal?.apiVersion === "rest";
 			
 			console.log("🔍 AiriqBookingClient - Checking SSR support:", {
 				airlineCode,
 				isSSRSupported,
 				hasSeatMapAvailable,
+				isRestFlight,
 			});
 
-			// Fetch pricing data if airline supports SSR, OR if seat map is available
-			// (Seat map API might work independently of SSR support)
-			if (isSSRSupported || hasSeatMapAvailable) {
+			// REST bookings always need reprice (itinerary_id). Legacy: SSR airlines or seat map.
+			if (isRestFlight || isSSRSupported || hasSeatMapAvailable) {
 				try {
-					console.log(`📦 Fetching pricing data - SSR: ${isSSRSupported}, SeatMap: ${hasSeatMapAvailable}`);
+					console.log(
+						`📦 Fetching pricing data - REST: ${isRestFlight}, SSR: ${isSSRSupported}, SeatMap: ${hasSeatMapAvailable}`,
+					);
 					const pricingResponse = await fetch("/api/travel/airiq/pricing", {
 						method: "POST",
 						headers: { "Content-Type": "application/json" },
@@ -318,11 +324,27 @@ AiriqBookingClientProps) {
 							fullSSR: priceInfo?.SSR,
 							trackId: priceInfo?.Trackid, // NEW TrackId from Pricing response
 						});
+						if (pricingData?._airiqRest && pricingData?.fare_alert) {
+							const alert = pricingData.fare_alert as {
+								old_value?: number;
+								new_value?: number;
+								message?: string;
+							};
+							toast.warning(
+								alert.message ||
+									`Fare updated: ₹${alert.old_value ?? "—"} → ₹${alert.new_value ?? "—"}`,
+							);
+						}
 						setPricingData(pricingData);
+					} else if (isRestFlight) {
+						toast.error("Unable to reprice this flight. Please search again.");
+						setPricingData(null);
 					}
 				} catch (error) {
 					console.error("❌ Pricing fetch failed:", error);
-					if (hasSeatMapAvailable) {
+					if (isRestFlight) {
+						toast.error("Unable to reprice this flight. Please search again.");
+					} else if (hasSeatMapAvailable) {
 						console.error("⚠️ Pricing failed but seat map is available");
 						console.error("   According to AIRiQ docs, seat map REQUIRES pricing data with FlightDetails");
 						console.error("   Seat map cannot work without successful pricing API call");
@@ -454,6 +476,20 @@ AiriqBookingClientProps) {
 			const effectivePricingDataForBook = effectivePricingData;
 			if (!effectivePricingDataForBook) {
 				toast.error("Pricing data is not available. Please refresh and try again.");
+				return;
+			}
+			const isRestFlightBook =
+				(flightResult as FlightResult & {
+					_airiqOriginal?: { apiVersion?: string };
+				})?._airiqOriginal?.apiVersion === "rest";
+			if (
+				isRestFlightBook &&
+				!(effectivePricingDataForBook as { _airiqRestReprice?: unknown })
+					?._airiqRestReprice
+			) {
+				toast.error(
+					"Fare reprice is required for this flight. Please wait for pricing to load or search again.",
+				);
 				return;
 			}
 			if (flightResult) {

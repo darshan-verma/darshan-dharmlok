@@ -17,6 +17,8 @@ import {
 	resolveReligiousCategories,
 	type ReligiousCategory,
 } from "@/lib/religious-categories";
+import { finalizeTranslationsPayload } from "@/lib/admin-locale-sync";
+import type { LocaleTranslations } from "@/lib/content-lang";
 
 export interface Event {
 	id: string;
@@ -28,7 +30,9 @@ export interface Event {
 	toDate: string;
 	type: string;
 	detail?: string;
+	description?: string;
 	status: string;
+	translations?: LocaleTranslations;
 	createdAt?: string;
 	updatedAt?: string;
 }
@@ -101,10 +105,21 @@ export default function EventsForm({
 			const { religiousCategories, category } = buildDualWriteReligiousFields({
 				religiousCategories: eventData.religiousCategories,
 			});
+			const description = eventData.description || eventData.detail || "";
+			const translations = finalizeTranslationsPayload(
+				{
+					title: eventData.title,
+					description,
+				},
+				"event",
+				"en"
+			);
 			await onSubmit({
 				...eventData,
+				description,
 				religiousCategories,
 				category: category || "",
+				translations,
 			});
 		} catch (error) {
 			console.error("Error in form submission:", error);

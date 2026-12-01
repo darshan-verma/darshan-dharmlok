@@ -67,3 +67,9 @@ docs/TRIPJACK-CABS-UAT-CERTIFICATION-JSON.zip
 next-env.d.ts
 eslint-config-nextjs-base
 /src/generated/prisma
+/logs/
+/logs/
+/logs/
+
+# next live backup (local build snapshots; do not commit)
+.next-live-backup/

@@ -9,7 +9,16 @@ import {
 	mapFlightDetailsForPricing,
 	resolveAiriqTripBookContext,
 } from "@/lib/airiqTripContext";
+import { isAiriqRestEnabled } from "@/services/airiqRestAuth";
+import { getAncillariesRest, repriceFlightsRest } from "@/lib/airiqRestClient";
+import {
+	adaptRepriceToLegacyPricing,
+	collectRepriceItemsFromFlights,
+	isAiriqRestOriginal,
+} from "@/lib/airiqRestPricingAdapter";
+import { normalizeAncillariesResponse } from "@/lib/airiqRestNormalize";
 import type { FlightResult } from "@/types/tbo";
+import type { AiriqRestOriginalData } from "@/types/airiqRest";
 
 type AiriqOriginalData = {
 	Trackid?: string;
@@ -66,8 +75,114 @@ export async function POST(req: NextRequest) {
 		if (!traceId || !resultIndex || !flight) {
 			return brandedFlightJson(
 				{ error: "Missing required parameters" },
-				{ status: 400 }
+				{ status: 400 },
 			);
+		}
+
+		const flightResult = flight as FlightResult;
+		const returnFlightResult = returnFlight as FlightResult | null | undefined;
+		const originalData = flightResult._airiqOriginal as
+			| AiriqOriginalData
+			| AiriqRestOriginalData
+			| undefined;
+
+		const useRest =
+			isAiriqRestEnabled() &&
+			(isAiriqRestOriginal(originalData) ||
+				Boolean(
+					originalData &&
+						"optionid" in originalData &&
+						"price_id" in originalData,
+				));
+
+		if (useRest) {
+			const items = collectRepriceItemsFromFlights(
+				flightResult,
+				returnFlightResult,
+			);
+			if (!items.length) {
+				return brandedFlightJson(
+					{
+						error:
+							"Missing AirIQ optionid/price_id. Please search again.",
+					},
+					{ status: 400 },
+				);
+			}
+
+			console.log("🚀 AirIQ REST Reprice:", {
+				items,
+				search_id:
+					isAiriqRestOriginal(originalData) ? originalData.search_id : traceId,
+			});
+
+			const reprice = await repriceFlightsRest({ items, detail: "journey" });
+			const adapted = adaptRepriceToLegacyPricing(reprice);
+
+			if (reprice.messages?.length) {
+				console.log("ℹ️ AirIQ reprice messages:", reprice.messages);
+			}
+
+			// Prefetch ancillaries into AvailabilityResponse Meal/Bagg for the book UI
+			try {
+				const ancRaw = await getAncillariesRest(reprice.itinerary_id);
+				const anc = normalizeAncillariesResponse(ancRaw);
+				const avail = adapted.PriceItenaryInfo?.[0]?.AvailabilityResponse?.[0];
+				if (avail) {
+					avail.Meal = anc.meals.map((m, i) => ({
+						MealID: m.code,
+						Code: m.code,
+						Description: m.label || m.desc || m.code,
+						Amount: String(m.price ?? 0),
+						Origin: "",
+						Destination: "",
+						SegRef: String(m.segment_index ?? 0),
+						Itinref: String(m.journey_index ?? 0),
+						journey_index: m.journey_index,
+						segment_index: m.segment_index ?? 0,
+						_index: i,
+					}));
+					avail.Bagg = anc.baggage.map((b, i) => ({
+						BaggageID: b.code,
+						Code: b.code,
+						Description: b.label || b.desc || b.code,
+						Amount: String(b.price ?? 0),
+						Origin: "",
+						Destination: "",
+						SegRef: String(b.segment_index ?? 0),
+						Itinref: String(b.journey_index ?? 0),
+						BaggageText: b.label || b.desc || b.code,
+						journey_index: b.journey_index,
+						segment_index: b.segment_index,
+						_index: i,
+					}));
+					avail.OtherService = anc.other.map((o) => ({
+						OtherID: o.code,
+						SSRCode: o.code,
+						Description: o.label || o.desc || o.code,
+						Amount: String(o.price ?? 0),
+						SSRType: "OTHER",
+						Origin: "",
+						Destination: "",
+						SegRef: String(o.segment_index ?? 0),
+						Itinref: String(o.journey_index ?? 0),
+						journey_index: o.journey_index,
+						segment_index: o.segment_index,
+					}));
+				}
+				(
+					adapted as typeof adapted & {
+						_airiqRestAncillaries?: typeof anc;
+					}
+				)._airiqRestAncillaries = anc;
+			} catch (ancErr) {
+				console.warn(
+					"AirIQ REST ancillaries prefetch skipped:",
+					ancErr instanceof Error ? ancErr.message : ancErr,
+				);
+			}
+
+			return brandedFlightJson(adapted);
 		}
 
 		const agentId = process.env.AIRIQ_AGENT_ID;
@@ -76,20 +191,15 @@ export async function POST(req: NextRequest) {
 		if (!agentId || !userName) {
 			return brandedFlightJson(
 				{ error: "Missing AIRiQ credentials" },
-				{ status: 500 }
+				{ status: 500 },
 			);
 		}
 
-		const flightResult = flight as FlightResult;
-		const returnFlightResult = returnFlight as FlightResult | null | undefined;
-		const originalData = flightResult._airiqOriginal as
-			| AiriqOriginalData
-			| undefined;
-
-		if (!originalData?.FlightDetails?.length) {
+		const legacyOriginal = originalData as AiriqOriginalData | undefined;
+		if (!legacyOriginal?.FlightDetails?.length) {
 			return brandedFlightJson(
 				{ error: "Missing original AIRiQ flight data. Please search again." },
-				{ status: 400 }
+				{ status: 400 },
 			);
 		}
 
@@ -101,8 +211,10 @@ export async function POST(req: NextRequest) {
 		});
 
 		const { tripType, returnMode } = tripCtx;
-		const airiqTrackid = originalData.Trackid || traceId;
-		const onwardDetails = mapFlightDetailsForPricing(originalData.FlightDetails);
+		const airiqTrackid = legacyOriginal.Trackid || traceId;
+		const onwardDetails = mapFlightDetailsForPricing(
+			legacyOriginal.FlightDetails,
+		);
 
 		const returnOriginal = returnFlightResult?._airiqOriginal as
 			| AiriqOriginalData
@@ -118,14 +230,14 @@ export async function POST(req: NextRequest) {
 			{
 				onward: {
 					flightDetails: onwardDetails,
-					fares: originalData.Fares,
+					fares: legacyOriginal.Fares,
 					fallback: fareFallbackFromTbo(flightResult),
 				},
 				return:
 					returnMode === "paired" && returnOriginal?.FlightDetails
 						? {
 								flightDetails: mapFlightDetailsForPricing(
-									returnOriginal.FlightDetails
+									returnOriginal.FlightDetails,
 								),
 								fares: returnOriginal.Fares,
 								fallback: returnFlightResult
@@ -135,7 +247,7 @@ export async function POST(req: NextRequest) {
 						: null,
 			},
 			paxCounts,
-			{ tripType, returnMode }
+			{ tripType, returnMode },
 		);
 
 		const baseOrigin = onwardDetails[0]?.Origin || "";
@@ -194,7 +306,7 @@ export async function POST(req: NextRequest) {
 
 		if (pricingResponse.ResponseStatus?.ResultCode !== "1") {
 			throw new Error(
-				pricingResponse.ResponseStatus?.Error || "Pricing request failed"
+				pricingResponse.ResponseStatus?.Error || "Pricing request failed",
 			);
 		}
 

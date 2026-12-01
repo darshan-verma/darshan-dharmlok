@@ -20,10 +20,40 @@ import type { Room } from "@/types/hotelApi";
 import { captureAndSendSnapshot } from "@/lib/audit/snapshotClient";
 import { TRIPJACK_HOTEL_PRICING_SESSION_KEY } from "@/lib/tripjackPricingNormalize";
 import { getTripjackGuestNationalityCountryId } from "@/lib/tripjackHotelGuestNationality";
-import { formatTravelPriceInr } from "@/lib/formatTravelPrice";
+import {
+	formatExactFareInr,
+	formatTravelPriceInr,
+	stayCoverageLabel,
+} from "@/lib/formatTravelPrice";
 import TripjackHotelGuestForm from "@/components/travel-portal/TripjackHotelGuestForm";
 import { useTranslation } from "@/components/providers/LanguageProvider";
-import { buildRoomGuestConfig } from "@/lib/hotelGuestUtils";
+import { buildRoomGuestConfig, parseStarRating } from "@/lib/hotelGuestUtils";
+import { useSearchSession } from "@/hooks/useSearchSession";
+import {
+	buildRoomsWithAges,
+	flattenSupplements,
+	formatTboUtcDate,
+	getTboSearchStartedAt,
+	tboRoomNames,
+	parseChildAges,
+	TBO_SESSION_MS,
+	tboSellingPrice,
+	type TboSupplement,
+} from "@/lib/tboHotelSession";
+
+function rateConditionText(html: string): string {
+	return html
+		.replace(/&lt;/g, "<")
+		.replace(/&gt;/g, ">")
+		.replace(/&amp;/g, "&")
+		.replace(/&quot;/g, '"')
+		.replace(/&#39;|&apos;/g, "'")
+		.replace(/<br\s*\/?>/gi, " ")
+		.replace(/<[^>]+>/g, " ")
+		.replace(/&nbsp;/g, " ")
+		.replace(/\s+/g, " ")
+		.trim();
+}
 
 interface RoomData {
 	bookingCode: string;
@@ -41,6 +71,9 @@ interface RoomData {
 		CancellationCharge: number;
 	}>;
 	amenities?: string[];
+	sellingPrice?: number;
+	recommendedSellingRate?: string | null;
+	supplements?: TboSupplement[];
 }
 
 interface PreBookResponse {
@@ -51,7 +84,11 @@ interface PreBookResponse {
 	HotelResult: Array<{
 		HotelCode: string;
 		Currency: string;
-		Rooms: Room[];
+		Rooms: (Room & {
+			NetAmount?: number;
+			LastCancellationDeadline?: string;
+		})[];
+		RateConditions?: string[];
 	}>;
 	ValidationInfo?: {
 		PanMandatory: boolean;
@@ -83,11 +120,34 @@ function HotelBookingContent() {
 	const rooms = searchParams.get("rooms");
 	const adults = searchParams.get("adults");
 	const children = searchParams.get("children");
+	const stayNights =
+		checkIn && checkOut
+			? Math.max(
+					1,
+					Math.round(
+						(new Date(checkOut).getTime() - new Date(checkIn).getTime()) / 86_400_000,
+					),
+				)
+			: 1;
 	const roomDataParam = searchParams.get("roomData");
 	const source = searchParams.get("source");
 	const reviewHash = searchParams.get("reviewHash");
 	const correlationId = searchParams.get("correlationId");
+	const childAgesParam = searchParams.get("childAges");
+	const paxLayoutParam = searchParams.get("pax");
 	const isTripjack = source === "TRIPJACK";
+	const fmtFare = isTripjack ? formatTravelPriceInr : formatExactFareInr;
+
+	const {
+		isExpired: tboSessionExpired,
+		isWarning: tboSessionWarning,
+		formattedTime: tboSessionTime,
+		startSession: startTboSession,
+	} = useSearchSession(TBO_SESSION_MS);
+	useEffect(() => {
+		if (isTripjack) return;
+		startTboSession(getTboSearchStartedAt() ?? undefined);
+	}, [isTripjack, startTboSession]);
 
 	const [isLoading, setIsLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
@@ -141,10 +201,17 @@ function HotelBookingContent() {
 	const roomCount = Math.max(1, parseInt(rooms || "1", 10) || 1);
 	const adultCount = Math.max(1, parseInt(adults || "1", 10) || 1);
 	const childCount = Math.max(0, parseInt(children || "0", 10) || 0);
-	const roomGuestConfig = buildRoomGuestConfig(
-		roomCount,
-		adultCount,
-		childCount,
+	const roomGuestConfig = React.useMemo(
+		() =>
+			isTripjack
+				? buildRoomGuestConfig(roomCount, adultCount, childCount)
+				: buildRoomsWithAges(
+						roomCount,
+						adultCount,
+						parseChildAges(childAgesParam, childCount),
+						paxLayoutParam,
+					),
+		[isTripjack, roomCount, adultCount, childCount, childAgesParam, paxLayoutParam],
 	);
 	const bookingReady = Boolean(
 		(isTripjack && tjReviewResponse) || (!isTripjack && preBookResponse),
@@ -258,7 +325,7 @@ function HotelBookingContent() {
 						address: d.locale?.address?.fulladdr || "",
 						city: d.locale?.address?.city || "",
 						country: d.locale?.address?.countryname || "",
-						rating: d.star_rating ? parseInt(String(d.star_rating)) : undefined,
+						rating: parseStarRating(d.star_rating),
 					});
 				}
 			} else {
@@ -277,9 +344,7 @@ function HotelBookingContent() {
 						address: hotelDetails.Address || "",
 						city: hotelDetails.CityName || "",
 						country: hotelDetails.CountryName || "",
-						rating: hotelDetails.HotelRating
-							? parseInt(String(hotelDetails.HotelRating))
-							: undefined,
+						rating: parseStarRating(hotelDetails.HotelRating),
 					});
 				}
 			}
@@ -650,9 +715,60 @@ function HotelBookingContent() {
 		isTripjack && tjReviewResponse?.option?.pricing?.totalPrice != null
 			? tjReviewResponse.option.pricing.totalPrice
 			: null;
+	const preBookRoom = preBookResponse?.HotelResult?.[0]?.Rooms?.[0];
+	const preBookRateConditions = preBookResponse?.HotelResult?.[0]?.RateConditions ?? [];
+	const tboPrice = !isTripjack
+		? preBookRoom
+			? tboSellingPrice(preBookRoom)
+			: roomData
+				? tboSellingPrice({
+						TotalFare: roomData.totalFare,
+						RecommendedSellingRate: roomData.recommendedSellingRate,
+					})
+				: null
+		: null;
+	const tboPriceChanged =
+		!isTripjack &&
+		!!preBookRoom &&
+		!!roomData &&
+		Math.abs(Number(preBookRoom.TotalFare) - Number(roomData.totalFare)) >= 0.01;
+	const tboCancelPolicies =
+		(preBookRoom?.CancelPolicies?.length
+			? preBookRoom.CancelPolicies
+			: roomData?.cancelPolicies) ?? [];
+	const tboSupplements = preBookRoom
+		? flattenSupplements(preBookRoom.Supplements)
+		: roomData?.supplements ?? [];
+	const selectedRoomName =
+		!isTripjack && preBookRoom?.Name?.length
+			? tboRoomNames(preBookRoom.Name)
+			: roomData?.name ?? "";
+	const selectedMealType =
+		(!isTripjack && preBookRoom?.MealType) || roomData?.mealType || "";
+	const selectedInclusion =
+		(!isTripjack && preBookRoom?.Inclusion) || roomData?.inclusion || "";
+	const selectedPromotions = [
+		...new Set(
+			(!isTripjack && preBookRoom?.RoomPromotion?.length
+				? preBookRoom.RoomPromotion
+				: roomData?.roomPromotion) ?? [],
+		),
+	];
+	const selectedAmenities = [
+		...new Set(
+			(!isTripjack &&
+				(preBookRoom as { Amenities?: string[] } | undefined)?.Amenities) ||
+				roomData?.amenities ||
+				[],
+		),
+	];
 	const totalPrice =
 		tripjackBookAmount ??
-		(roomData ? roomData.totalFare + roomData.totalTax : 0);
+		(tboPrice
+			? tboPrice.price
+			: roomData
+				? roomData.totalFare + roomData.totalTax
+				: 0);
 
 	if (isLoading) {
 		return (
@@ -709,7 +825,7 @@ function HotelBookingContent() {
 										<h2 className="text-xl font-bold text-gray-900 mb-2">
 											{hotelInfo?.name || "Hotel"}
 										</h2>
-										{hotelInfo?.rating && (
+										{!!hotelInfo?.rating && (
 											<div className="flex items-center gap-1 mb-2">
 												{Array.from({ length: hotelInfo.rating }).map(
 													(_, i) => (
@@ -795,24 +911,24 @@ function HotelBookingContent() {
 							<CardContent className="space-y-4">
 								<div>
 									<h3 className="text-lg font-semibold text-gray-900 mb-2">
-										{roomData.name}
+										{selectedRoomName}
 									</h3>
-									{roomData.mealType && roomData.mealType !== "Room_Only" && (
+									{selectedMealType && (
 										<div className="flex items-center gap-2 text-sm text-blue-600 mb-2">
 											<Utensils className="w-4 h-4" />
-											<span>{roomData.mealType.replace(/_/g, " ")}</span>
+											<span>Meal: {selectedMealType.replace(/_/g, " ")}</span>
 										</div>
 									)}
 								</div>
 
 								{/* Inclusions */}
-								{roomData.inclusion && (
+								{selectedInclusion && (
 									<div>
 										<h4 className="text-sm font-medium text-gray-700 mb-2">
 											Inclusions
 										</h4>
 										<div className="space-y-1">
-											{roomData.inclusion.split(",").map((inc, idx) => (
+											{selectedInclusion.split(",").map((inc, idx) => (
 												<div
 													key={idx}
 													className="flex items-center gap-2 text-sm text-gray-700"
@@ -839,14 +955,31 @@ function HotelBookingContent() {
 								</div>
 
 								{/* Promotions */}
-								{roomData.roomPromotion &&
-									roomData.roomPromotion.length > 0 && (
+								{selectedAmenities.length > 0 && (
+									<div>
+										<h4 className="text-sm font-medium text-gray-700 mb-2">
+											Amenities
+										</h4>
+										<div className="flex flex-wrap gap-1.5">
+											{selectedAmenities.map((am, idx) => (
+												<span
+													key={idx}
+													className="text-xs text-gray-700 bg-gray-100 px-2 py-1 rounded"
+												>
+													{am}
+												</span>
+											))}
+										</div>
+									</div>
+								)}
+
+								{selectedPromotions.length > 0 && (
 										<div>
 											<h4 className="text-sm font-medium text-gray-700 mb-2">
 												Promotions
 											</h4>
 											<div className="space-y-1">
-												{roomData.roomPromotion.map((promo, idx) => (
+												{selectedPromotions.map((promo, idx) => (
 													<div
 														key={idx}
 														className="text-sm text-blue-600 bg-blue-50 px-3 py-2 rounded"
@@ -896,6 +1029,131 @@ function HotelBookingContent() {
 									)}
 								</CardContent>
 							</Card>
+						)}
+
+						{!isTripjack && preBookResponse && (
+							<>
+								{tboPriceChanged && preBookRoom && (
+									<Alert className="bg-amber-50 border-amber-300">
+										<AlertDescription className="text-sm text-amber-900">
+											The price for this room has changed from ₹
+											{fmtFare(roomData.totalFare)} to ₹
+											{fmtFare(Number(preBookRoom.TotalFare))}. The
+											updated price is shown below — please review before
+											booking.
+										</AlertDescription>
+									</Alert>
+								)}
+
+								<Card>
+									<CardHeader>
+										<CardTitle>Cancellation Policy</CardTitle>
+									</CardHeader>
+									<CardContent className="space-y-2 text-sm text-gray-700">
+										{preBookRoom?.LastCancellationDeadline && (
+											<p>
+												Free cancellation until{" "}
+												<strong>
+													{formatTboUtcDate(preBookRoom.LastCancellationDeadline)}
+												</strong>
+											</p>
+										)}
+										{tboCancelPolicies.length > 0 ? (
+											<ul className="list-disc list-inside space-y-1">
+												{tboCancelPolicies.map((cp, i) => (
+													<li key={i}>
+														From {formatTboUtcDate(cp.FromDate)}:{" "}
+														{cp.ChargeType === "Percentage"
+															? `${cp.CancellationCharge}% of booking amount`
+															: `₹${fmtFare(Number(cp.CancellationCharge))}`}{" "}
+														cancellation charge
+													</li>
+												))}
+											</ul>
+										) : (
+											<p>
+												{roomData.isRefundable
+													? "Refundable as per hotel policy."
+													: "This booking is non-refundable."}
+											</p>
+										)}
+									</CardContent>
+								</Card>
+
+								{tboSupplements.length > 0 && (
+									<Card>
+										<CardHeader>
+											<CardTitle>Supplements</CardTitle>
+										</CardHeader>
+										<CardContent>
+											<ul className="list-disc list-inside space-y-1 text-sm text-gray-700">
+												{tboSupplements.map((sp, i) => (
+													<li key={i}>
+														{sp.Description || "Supplement"}
+														{sp.Price != null &&
+															` — ${sp.Currency || "INR"} ${sp.Price}`}
+														{sp.Type === "AtProperty"
+															? " (payable directly at the hotel)"
+															: sp.Type
+																? ` (${sp.Type})`
+																: ""}
+													</li>
+												))}
+											</ul>
+										</CardContent>
+									</Card>
+								)}
+
+								{preBookRateConditions.length > 0 && (
+									<Card>
+										<CardHeader>
+											<CardTitle>Hotel Norms &amp; Rate Conditions</CardTitle>
+										</CardHeader>
+										<CardContent>
+											<ul className="list-disc list-inside space-y-1.5 text-sm text-gray-700 max-h-80 overflow-y-auto">
+												{preBookRateConditions
+													.map(rateConditionText)
+													.filter(Boolean)
+													.map((rc, i) => (
+														<li key={i}>{rc}</li>
+													))}
+											</ul>
+										</CardContent>
+									</Card>
+								)}
+
+								{(tboSessionExpired || tboSessionWarning) && (
+									<Alert
+										className={
+											tboSessionExpired
+												? "bg-red-50 border-red-300"
+												: "bg-amber-50 border-amber-300"
+										}
+									>
+										<AlertDescription className="text-sm">
+											{tboSessionExpired ? (
+												<>
+													Your 40-minute search session has expired. Prices and
+													availability may have changed.{" "}
+													<button
+														className="underline font-semibold"
+														onClick={() =>
+															router.push("/travel-portal/hotel-search?tboOnly=1")
+														}
+													>
+														Search again
+													</button>
+												</>
+											) : (
+												<>
+													Session expires in <strong>{tboSessionTime}</strong>.
+													Please complete your booking.
+												</>
+											)}
+										</AlertDescription>
+									</Alert>
+								)}
+							</>
 						)}
 
 						{/* Guest details — shown after room is selected & prebook/review succeeds */}
@@ -1015,12 +1273,21 @@ function HotelBookingContent() {
 								totalAmount={totalPrice}
 								currency="INR"
 								showHoldBooking={false}
-								submitLabel={t("hotelBooking.submitGuestDetails")}
+								submitLabel="Confirm & Book"
+								tboMode
+								tboValidationInfo={preBookResponse.ValidationInfo ?? null}
+								submitDisabled={tboSessionExpired}
 								isSubmitting={isBooking}
 								onSubmit={async ({
 									roomTravellerInfo,
 									deliveryInfo,
 								}) => {
+									if (tboSessionExpired) {
+										toast.error(
+											"Your search session has expired. Please search again.",
+										);
+										return;
+									}
 									setIsBooking(true);
 									try {
 										const response = await fetch("/api/travel/hotel/book", {
@@ -1040,6 +1307,9 @@ function HotelBookingContent() {
 													children: childCount,
 													totalAmount: totalPrice,
 													currency: "INR",
+													roomName: roomData.name,
+													guestNationality: "IN",
+													sessionStartedAt: getTboSearchStartedAt(),
 													preBookSnapshot: preBookResponse,
 												},
 											}),
@@ -1053,7 +1323,11 @@ function HotelBookingContent() {
 											setIsBooking(false);
 											return;
 										}
-										toast.success(t("hotelBooking.guestDetailsSaved"));
+										toast.success(
+											result.bookingStatus === "CONFIRMED"
+												? "Booking confirmed"
+												: "Booking submitted — confirming with hotel",
+										);
 										router.push(
 											`/travel-portal/hotel-booking-confirmation?bookingId=${encodeURIComponent(result.bookingId)}&source=TBO&hotelName=${encodeURIComponent(hotelInfo?.name || "")}&checkIn=${checkIn}&checkOut=${checkOut}`,
 										);
@@ -1080,27 +1354,71 @@ function HotelBookingContent() {
 									<CardTitle>Price Summary</CardTitle>
 								</CardHeader>
 								<CardContent className="space-y-4">
-									<div className="space-y-2">
-										<div className="flex justify-between text-sm">
-											<span className="text-gray-600">Room Fare</span>
-											<span className="font-medium">
-												₹{formatTravelPriceInr(roomData.totalFare)}
-											</span>
+									{tboPrice ? (
+										<div className="space-y-2">
+											<div className="flex justify-between text-sm">
+												<span className="text-gray-600">
+													Total price for entire stay
+													<span className="block text-xs text-gray-500">
+														{stayCoverageLabel(
+															stayNights,
+															Number(rooms) || 1,
+															Number(adults) || 1,
+															Number(children) || 0,
+														)}
+													</span>
+												</span>
+												<span className="font-medium">
+													₹{fmtFare(tboPrice.price)}
+												</span>
+											</div>
+											<div className="flex justify-between text-xs text-gray-500">
+												<span>Includes taxes &amp; fees</span>
+												<span>
+													₹
+													{fmtFare(
+														Number(preBookRoom?.TotalTax ?? roomData.totalTax),
+													)}
+												</span>
+											</div>
+											{tboPrice.rsp != null && (
+												<div className="rounded border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
+													RSP (Recommended Selling Rate): ₹
+													{fmtFare(tboPrice.rsp)}
+													{tboPrice.raisedToRsp
+														? " — customer price raised to RSP"
+														: ""}
+												</div>
+											)}
+											{tboSupplements.some((sp) => sp.Type === "AtProperty") && (
+												<p className="text-xs text-amber-700">
+													Excludes supplements payable at the hotel.
+												</p>
+											)}
 										</div>
-										<div className="flex justify-between text-sm">
-											<span className="text-gray-600">Taxes & Fees</span>
-											<span className="font-medium">
-												₹{formatTravelPriceInr(roomData.totalTax)}
-											</span>
+									) : (
+										<div className="space-y-2">
+											<div className="flex justify-between text-sm">
+												<span className="text-gray-600">Room Fare</span>
+												<span className="font-medium">
+													₹{fmtFare(roomData.totalFare)}
+												</span>
+											</div>
+											<div className="flex justify-between text-sm">
+												<span className="text-gray-600">Taxes & Fees</span>
+												<span className="font-medium">
+													₹{fmtFare(roomData.totalTax)}
+												</span>
+											</div>
 										</div>
-									</div>
+									)}
 									<div className="border-t pt-4">
 										<div className="flex justify-between items-center">
 											<span className="text-lg font-bold text-gray-900">
 												Total
 											</span>
 											<span className="text-2xl font-bold text-blue-600">
-												₹{formatTravelPriceInr(totalPrice)}
+												₹{fmtFare(totalPrice)}
 											</span>
 										</div>
 									</div>
@@ -1169,7 +1487,7 @@ function HotelBookingContent() {
 							<div className="text-right">
 								<div className="text-sm text-gray-600">Total Price</div>
 								<div className="text-xl md:text-2xl font-bold text-blue-600">
-									₹{formatTravelPriceInr(totalPrice)}
+									₹{fmtFare(totalPrice)}
 								</div>
 							</div>
 							<Button

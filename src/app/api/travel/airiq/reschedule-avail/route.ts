@@ -7,6 +7,21 @@ import type {
 	AiriqRescheduleAvailRequest,
 	AiriqRescheduleAvailResponse,
 } from "@/types/airiq";
+import { isAiriqRestEnabled } from "@/services/airiqRestAuth";
+import {
+	looksLikeAiriqRestBookingId,
+	reissueSearchRest,
+	AiriqRestApiError,
+} from "@/lib/airiqRestClient";
+
+function yyyymmddToIso(date: string): string {
+	const s = date.trim();
+	if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+	if (/^\d{8}$/.test(s)) {
+		return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
+	}
+	return s;
+}
 
 export async function POST(req: NextRequest) {
 	try {
@@ -28,6 +43,9 @@ export async function POST(req: NextRequest) {
 			availInfo,
 			airIqPNR,
 			remarks,
+			booking_id,
+			journey_index,
+			passengers,
 		} = body as {
 			tripType?: string;
 			availInfo?: Array<{
@@ -37,7 +55,50 @@ export async function POST(req: NextRequest) {
 			}>;
 			airIqPNR?: string;
 			remarks?: string;
+			booking_id?: string;
+			journey_index?: number;
+			passengers?: Array<{
+				passenger_index: number;
+				first_name: string;
+				last_name: string;
+			}>;
 		};
+
+		const restBookingId = (booking_id || airIqPNR || "").trim();
+		if (
+			isAiriqRestEnabled() &&
+			restBookingId &&
+			looksLikeAiriqRestBookingId(restBookingId)
+		) {
+			const first = availInfo?.[0];
+			const date = first?.flightDate
+				? yyyymmddToIso(first.flightDate)
+				: undefined;
+			if (!date) {
+				return brandedFlightJson(
+					{
+						error:
+							"flightDate is required for REST reissue search (YYYYMMDD or YYYY-MM-DD)",
+					},
+					{ status: 400 },
+				);
+			}
+			const search = await reissueSearchRest({
+				booking_id: restBookingId,
+				journey_index:
+					typeof journey_index === "number" ? journey_index : 0,
+				date,
+				passengers,
+			});
+			return brandedFlightJson({
+				_airiqRest: true,
+				trackId: (search as { search_id?: string }).search_id || restBookingId,
+				reissue: search,
+				itineraryFlightList:
+					(search as { journeys?: unknown }).journeys || null,
+				status: { ResultCode: "1", Error: "", SequenceID: restBookingId },
+			});
+		}
 
 		if (!tripType || typeof tripType !== "string" || !tripType.trim()) {
 			return brandedFlightJson(
@@ -154,7 +215,12 @@ export async function POST(req: NextRequest) {
 			err instanceof Error
 				? err.message
 				: "Reschedule availability request failed. Please try again.";
+		const traceId =
+			err instanceof AiriqRestApiError ? err.traceId : undefined;
 		console.error("AIRiQ RescheduleAvail API Error:", err);
-		return brandedFlightJson({ error: message }, { status: 500 });
+		return brandedFlightJson(
+			{ error: message, traceId },
+			{ status: err instanceof AiriqRestApiError ? err.status || 500 : 500 },
+		);
 	}
 }

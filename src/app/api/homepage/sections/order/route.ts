@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { HOMEPAGE_SECTION_KEYS } from "@/lib/homepage-sections";
+import { revalidateHomepage } from "@/lib/revalidate-site";
 
 // PUT /api/homepage/sections/order - body: { sectionKeys: string[] }
 export async function PUT(req: NextRequest) {
@@ -36,6 +37,7 @@ export async function PUT(req: NextRequest) {
     const sections = await prisma.homepageSection.findMany({
       orderBy: { sortOrder: "asc" },
     });
+    revalidateHomepage();
     return NextResponse.json({
       sections: sections.map((s) => ({
         id: s.id,

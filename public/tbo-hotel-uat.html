@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dharmlok · TBO Hotel Portal Verification UAT</title>
+  <style>
+    :root { --bg:#fffaf3; --card:#fff; --ink:#1c1917; --muted:#78716c; --accent:#c2410c; --line:#f5e6d3; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: linear-gradient(#fff7ed,#fff 40%); color:var(--ink); }
+    .wrap { max-width: 920px; margin: 0 auto; padding: 40px 20px 64px; }
+    h1 { font-size: 1.85rem; margin: 8px 0 12px; letter-spacing: -0.02em; }
+    .badge { display:inline-block; background:var(--accent); color:#fff; font-size:12px; font-weight:600; padding:4px 10px; border-radius:999px; }
+    .lead { color:var(--muted); line-height:1.55; max-width: 640px; }
+    .grid { display:grid; gap:14px; grid-template-columns: repeat(auto-fit,minmax(240px,1fr)); margin: 28px 0; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px 18px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+    .card h2 { font-size: .95rem; margin:0 0 10px; }
+    .card p, .card li { font-size: .9rem; color:#44403c; line-height:1.45; margin: 4px 0; }
+    code { background:#f5f5f4; padding:1px 6px; border-radius:4px; font-size: .85em; }
+    a.btn { display:inline-block; margin-top:10px; background:var(--accent); color:#fff; text-decoration:none; padding:8px 14px; border-radius:8px; font-size:.85rem; font-weight:600; }
+    a.link { color:var(--accent); text-decoration:none; font-weight:600; font-size:.85rem; }
+    .note { background:#fff7ed; border:1px solid #fed7aa; border-radius:12px; padding:14px 16px; margin: 8px 0 28px; font-size:.9rem; color:#7c2d12; }
+    .list { background:#fff; border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+    .row { display:flex; gap:12px; justify-content:space-between; align-items:flex-start; padding:12px 16px; border-top:1px solid #f5f5f4; }
+    .row:first-child { border-top:0; }
+    .tag { font-size:10px; border:1px solid #e7e5e4; border-radius:999px; padding:2px 8px; color:#78716c; }
+    footer { margin-top:36px; text-align:center; color:#a8a29e; font-size:12px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <span class="badge">TBO Hotel · Portal Verification UAT</span>
+    <h1>Dharmlok Hotel Portal — TBO UAT</h1>
+    <p class="lead">
+      Entry page for TBO portal verification (Excel · Portal Verification sheet).
+      Use the TBO-only hotel search links below to create test bookings and verify
+      Search → PreBook → Book → BookingDetail → Cancel.
+    </p>
+
+    <div class="grid">
+      <div class="card">
+        <h2>UI URL</h2>
+        <p><strong>https://dev.dharmlok.com/tbo-hotel-uat.html</strong></p>
+        <p>Hotel search (TBO only):</p>
+        <p><code>/travel-portal/hotel-search?tboOnly=1&amp;uat=1</code></p>
+        <a class="btn" href="/travel-portal/hotel-search?location=New%20Delhi%20%2F%20Delhi&locationCode=130443&rooms=1&adults=1&children=0&tboOnly=1&uat=1">Start Delhi search</a>
+      </div>
+      <div class="card">
+        <h2>Test credentials</h2>
+        <p>Email: <strong>tbo.uat@dharmlok.com</strong></p>
+        <p>Password: <strong>TboUat@2026</strong></p>
+        <a class="btn" href="/auth/signin?callbackUrl=%2Ftbo-hotel-uat.html">Sign in</a>
+      </div>
+      <div class="card">
+        <h2>Payment</h2>
+        <p><strong>Agency Limit</strong> (no end-customer PG)</p>
+        <p>PreBook/Book use <code>PaymentType=Limit</code>. No online payment gateway for TBO hotel UAT.</p>
+      </div>
+    </div>
+
+    <div class="note">
+      <strong>Notes for TBO team:</strong>
+      Links force <strong>TBO-only</strong> inventory. International bookings use <strong>GuestNationality=IN</strong> (TBO India); PAN may be required.
+      Hold is <strong>not mandatory</strong> (In-house Agent, not Tech House). Corporate booking is disabled for this agency.
+    </div>
+
+    <h2 style="font-size:1.15rem;margin-bottom:10px;">Quick test scenarios</h2>
+    <div class="list" id="scenarios"></div>
+
+    <h2 style="font-size:1.15rem;margin:28px 0 10px;">Portal Verification checklist</h2>
+    <div class="list">
+      <div class="row"><div><span class="tag">Search</span> #0 Parallel search (≤100 HotelCodes)</div><a class="link" href="/travel-portal/hotel-search?location=New%20Delhi%20%2F%20Delhi&locationCode=130443&rooms=1&adults=1&tboOnly=1&uat=1">Open</a></div>
+      <div class="row"><div><span class="tag">Search</span> #1–3 Pax limits max 6 rooms / 8 adults / 4 children</div></div>
+      <div class="row"><div><span class="tag">Search</span> #4 Child age 0–17</div></div>
+      <div class="row"><div><span class="tag">Search</span> #5 City + hotel-code search</div><a class="link" href="/travel-portal/hotel-search?location=Kolkata%2FCalcutta&locationCode=113128&hotelCode=1088049&rooms=1&adults=1&tboOnly=1&uat=1">Open</a></div>
+      <div class="row"><div><span class="tag">Search</span> #6–7 Nationality IN + INR</div><a class="link" href="/travel-portal/hotel-search?tboOnly=1&uat=1&rooms=1&adults=1">Open</a></div>
+      <div class="row"><div><span class="tag">Search</span> #8–15 Filters, feed, TotalFare, room name, inclusions, cancel (UTC)</div><a class="link" href="/travel-portal/hotel-search?location=New%20Delhi%20%2F%20Delhi&locationCode=130443&rooms=1&adults=1&tboOnly=1&uat=1">Open</a></div>
+      <div class="row"><div><span class="tag">PreBook</span> #16–24 TotalFare, RSP, promotions, supplements, RateConditions, amenities</div><a class="link" href="/travel-portal/hotel-search?location=New%20Delhi%20%2F%20Delhi&locationCode=130443&rooms=1&adults=1&tboOnly=1&uat=1">Open</a></div>
+      <div class="row"><div><span class="tag">Book</span> #25–34 Titles Mr/Ms/Mrs, ages, nationality, name rules, NetAmount vs TotalFare, voucher, PAN</div></div>
+      <div class="row"><div><span class="tag">Hold</span> #35–37 Optional (In-house — not mandatory)</div></div>
+      <div class="row"><div><span class="tag">BookingDetail</span> #38–39 GetBookingDetail after ~120s + voucher fields</div></div>
+      <div class="row"><div><span class="tag">Cancel</span> #40 Portal cancellation</div><a class="link" href="/travel-portal/my-trips">Open</a></div>
+    </div>
+
+    <footer>Dharmlok Travel Portal · TBO Hotel Portal Verification UAT</footer>
+  </div>
+  <script>
+    function ymd(d) {
+      return d.toISOString().slice(0, 10);
+    }
+    function href(opts) {
+      const start = new Date();
+      start.setDate(start.getDate() + (opts.offsetDays || 14));
+      const end = new Date(start);
+      end.setDate(end.getDate() + (opts.nights || 1));
+      const p = new URLSearchParams({
+        location: opts.location,
+        locationCode: opts.locationCode,
+        checkIn: ymd(start),
+        checkOut: ymd(end),
+        rooms: String(opts.rooms || 1),
+        adults: String(opts.adults || 1),
+        children: String(opts.children || 0),
+        tboOnly: '1',
+        uat: '1',
+      });
+      if (opts.hotelCode) p.set('hotelCode', opts.hotelCode);
+      return '/travel-portal/hotel-search?' + p.toString();
+    }
+    const scenarios = [
+      { label: 'Domestic city search — New Delhi (1 Adult)', opts: { location: 'New Delhi / Delhi', locationCode: '130443', adults: 1 } },
+      { label: 'Domestic — 2 Adults + 2 Children', opts: { location: 'New Delhi / Delhi', locationCode: '130443', adults: 2, children: 2 } },
+      { label: 'Domestic — 2 Rooms (1 Adult each)', opts: { location: 'New Delhi / Delhi', locationCode: '130443', rooms: 2, adults: 2 } },
+      { label: 'Published fare sample — 1088049 Hotel Crestwood (Kolkata)', opts: { location: 'Kolkata/Calcutta', locationCode: '113128', hotelCode: '1088049' } },
+      { label: 'Open TBO-only search (pick any city)', href: '/travel-portal/hotel-search?tboOnly=1&uat=1&rooms=1&adults=1' },
+    ];
+    const el = document.getElementById('scenarios');
+    el.innerHTML = scenarios.map(s => {
+      const url = s.href || href(s.opts);
+      return '<div class="row"><div>' + s.label + '</div><a class="link" href="' + url + '">Open</a></div>';
+    }).join('');
+  </script>
+</body>
+</html>

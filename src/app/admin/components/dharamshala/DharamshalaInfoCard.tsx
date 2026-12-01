@@ -25,7 +25,10 @@ import { useCreateBlockNote } from "@blocknote/react";
 import { useEffect } from "react";
 import LocaleTabs from "@/components/admin/LocaleTabs";
 import type { ContentLang } from "@/lib/content-lang";
-import { switchContentLocale } from "@/lib/admin-locale-sync";
+import {
+	ADMIN_LOCALE_TAB_FIELDS,
+	switchContentLocale,
+} from "@/lib/admin-locale-sync";
 
 type Props = {
 	editedDharamshala: DharamshalaData | null;
@@ -387,16 +390,35 @@ export function DharamshalaInfoCard({
 								<LocaleTabs
 									activeLocale={contentLocale}
 									onLocaleChange={(next) => {
-										setEditedDharamshala((prev) =>
-											prev
-												? switchContentLocale(
-														prev,
-														"dharamshala",
-														contentLocale,
-														next
-													)
-												: prev
-										);
+										setEditedDharamshala((prev) => {
+											if (!prev) return prev;
+											const switched = switchContentLocale(
+												{
+													...prev,
+													amenities,
+													travelByAir,
+													travelByTrain,
+													travelByBus,
+													travelByRoad,
+												},
+												"dharamshala",
+												contentLocale,
+												next,
+												ADMIN_LOCALE_TAB_FIELDS.dharamshala
+											);
+											const toArr = (value: unknown): string[] =>
+												Array.isArray(value)
+													? value.map(String)
+													: value
+														? [String(value)]
+														: [];
+											setAmenities(toArr(switched.amenities));
+											setTravelByAir(toArr(switched.travelByAir));
+											setTravelByTrain(toArr(switched.travelByTrain));
+											setTravelByBus(toArr(switched.travelByBus));
+											setTravelByRoad(toArr(switched.travelByRoad));
+											return switched;
+										});
 										onContentLocaleChange(next);
 									}}
 									translationStatus={editedDharamshala?.translationStatus}

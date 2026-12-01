@@ -113,7 +113,10 @@ export default function HotelFilters({
 						/>
 						<div className="flex justify-between text-sm text-gray-600">
 							<span>₹ {formatTravelPriceInr(localFilters.priceRange[0])}</span>
-							<span>₹ {formatTravelPriceInr(localFilters.priceRange[1])}</span>
+							<span>
+								₹ {formatTravelPriceInr(localFilters.priceRange[1])}
+								{localFilters.priceRange[1] >= priceRange.max ? "+" : ""}
+							</span>
 						</div>
 					</div>
 				</CardContent>

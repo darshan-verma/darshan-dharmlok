@@ -18,6 +18,8 @@ export interface HotelGuestTripSummaryProps {
 	rooms: number;
 	adults: number;
 	childCount: number;
+	/** One label per room, e.g. "2 Adults, 1 Child (7 yrs)". */
+	roomBreakdown?: string[];
 }
 
 export default function HotelGuestTripSummary({
@@ -26,6 +28,7 @@ export default function HotelGuestTripSummary({
 	rooms,
 	adults,
 	childCount,
+	roomBreakdown,
 }: HotelGuestTripSummaryProps) {
 	return (
 		<Card className="border-blue-100 bg-blue-50/40">
@@ -77,6 +80,15 @@ export default function HotelGuestTripSummary({
 						/>
 					</div>
 				</div>
+				{roomBreakdown && roomBreakdown.length > 0 && (
+					<ul className="mt-4 space-y-1 text-sm text-gray-700">
+						{roomBreakdown.map((label, i) => (
+							<li key={i}>
+								<span className="font-medium">Room {i + 1}:</span> {label}
+							</li>
+						))}
+					</ul>
+				)}
 				<p className="text-xs text-gray-500 mt-3">
 					Dates and guest count are taken from your search. Update them by starting
 					a new search if needed.

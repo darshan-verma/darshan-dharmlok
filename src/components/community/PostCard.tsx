@@ -2,7 +2,7 @@
 
 import { useState, useCallback } from "react";
 import Image from "next/image";
-import { Heart, MessageCircle, Trash2, ChevronLeft, ChevronRight } from "lucide-react";
+import { Heart, MessageCircle, Trash2, Pencil, Check, X, Loader2, ChevronLeft, ChevronRight } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
@@ -14,10 +14,11 @@ interface PostCardProps {
 	post: PostType;
 	onLikeToggle?: (postId: string, liked: boolean) => void;
 	onDeleted?: (postId: string) => void;
+	onUpdated?: (postId: string, caption: string | null) => void;
 	showDelete?: boolean;
 }
 
-export function PostCard({ post, onLikeToggle, onDeleted, showDelete }: PostCardProps) {
+export function PostCard({ post, onLikeToggle, onDeleted, onUpdated, showDelete }: PostCardProps) {
 	const { data: session } = useSession();
 	const [showComments, setShowComments] = useState(false);
 	const [mediaIndex, setMediaIndex] = useState(0);
@@ -26,6 +27,11 @@ export function PostCard({ post, onLikeToggle, onDeleted, showDelete }: PostCard
 		!!(session?.user?.id && post.likes?.includes(session.user.id))
 	);
 	const [deleting, setDeleting] = useState(false);
+	const [caption, setCaption] = useState(post.caption ?? "");
+	const [isEditing, setIsEditing] = useState(false);
+	const [editCaption, setEditCaption] = useState(post.caption ?? "");
+	const [saving, setSaving] = useState(false);
+	const [editError, setEditError] = useState<string | null>(null);
 
 	const mediaCount = post.media?.length ?? 0;
 	const hasMultipleMedia = mediaCount > 1;
@@ -68,7 +74,44 @@ export function PostCard({ post, onLikeToggle, onDeleted, showDelete }: PostCard
 		}
 	}, [post.id, post.userId, userId, showDelete, onDeleted]);
 
+	const handleStartEdit = useCallback(() => {
+		setEditCaption(caption);
+		setEditError(null);
+		setIsEditing(true);
+	}, [caption]);
+
+	const handleCancelEdit = useCallback(() => {
+		setEditCaption(caption);
+		setEditError(null);
+		setIsEditing(false);
+	}, [caption]);
+
+	const handleSaveEdit = useCallback(async () => {
+		if (!userId || post.userId !== userId) return;
+		setSaving(true);
+		setEditError(null);
+		try {
+			const trimmed = editCaption.trim();
+			const res = await fetch(`/api/posts/${post.id}`, {
+				method: "PATCH",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ caption: trimmed || null }),
+			});
+			const data = await res.json();
+			if (!res.ok) throw new Error(data.message || "Failed to update post");
+			const nextCaption = data.caption ?? "";
+			setCaption(nextCaption);
+			setIsEditing(false);
+			onUpdated?.(post.id, data.caption ?? null);
+		} catch (e) {
+			setEditError(e instanceof Error ? e.message : "Failed to update post");
+		} finally {
+			setSaving(false);
+		}
+	}, [post.id, post.userId, userId, editCaption, onUpdated]);
+
 	const avatarUrl = post.user?.profileImageUrl || post.user?.image || null;
+	const isOwner = Boolean(userId && post.userId === userId);
 
 	return (
 		<article
@@ -92,16 +135,33 @@ export function PostCard({ post, onLikeToggle, onDeleted, showDelete }: PostCard
 						<p className="text-xs text-gray-500">{post.userType}</p>
 					</div>
 				</div>
-				{showDelete && post.userId === userId && (
-					<Button
-						variant="ghost"
-						size="icon"
-						onClick={handleDelete}
-						disabled={deleting}
-						className="rounded-full text-gray-400 hover:text-red-500 hover:bg-red-50"
-					>
-						<Trash2 className="h-4 w-4" />
-					</Button>
+				{isOwner && (
+					<div className="flex items-center gap-1">
+						<Button
+							variant="ghost"
+							size="icon"
+							onClick={handleStartEdit}
+							disabled={isEditing}
+							aria-label="Edit post"
+							title="Edit post"
+							className="rounded-full text-gray-400 hover:text-orange-500 hover:bg-orange-50"
+						>
+							<Pencil className="h-4 w-4" />
+						</Button>
+						{showDelete && (
+							<Button
+								variant="ghost"
+								size="icon"
+								onClick={handleDelete}
+								disabled={deleting}
+								aria-label="Delete post"
+								title="Delete post"
+								className="rounded-full text-gray-400 hover:text-red-500 hover:bg-red-50"
+							>
+								<Trash2 className="h-4 w-4" />
+							</Button>
+						)}
+					</div>
 				)}
 			</div>
 
@@ -164,10 +224,52 @@ export function PostCard({ post, onLikeToggle, onDeleted, showDelete }: PostCard
 				</div>
 			)}
 
-			{post.caption && (
-				<div className="px-4 py-3 text-gray-700 text-sm leading-relaxed border-b border-gray-50">
-					{post.caption}
+			{isEditing ? (
+				<div className="px-4 py-3 border-b border-gray-50 space-y-2">
+					<textarea
+						value={editCaption}
+						onChange={(e) => setEditCaption(e.target.value)}
+						placeholder="Add a caption..."
+						rows={4}
+						className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm text-gray-700 placeholder:text-gray-400 focus:border-orange-500/50 focus:ring-2 focus:ring-orange-500/20 outline-none transition-shadow resize-y"
+					/>
+					{editError && (
+						<p className="text-xs text-red-600">{editError}</p>
+					)}
+					<div className="flex items-center justify-end gap-2">
+						<Button
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={handleCancelEdit}
+							disabled={saving}
+							className="rounded-full text-gray-600 hover:text-gray-900"
+						>
+							<X className="h-4 w-4 mr-1" />
+							Cancel
+						</Button>
+						<Button
+							type="button"
+							size="sm"
+							onClick={handleSaveEdit}
+							disabled={saving}
+							className="rounded-full bg-orange-500 hover:bg-orange-600 text-white"
+						>
+							{saving ? (
+								<Loader2 className="h-4 w-4 mr-1 animate-spin" />
+							) : (
+								<Check className="h-4 w-4 mr-1" />
+							)}
+							Save
+						</Button>
+					</div>
 				</div>
+			) : (
+				caption && (
+					<div className="px-4 py-3 text-gray-700 text-sm leading-relaxed border-b border-gray-50 whitespace-pre-wrap break-words">
+						{caption}
+					</div>
+				)
 			)}
 
 			{/* Actions */}

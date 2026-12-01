@@ -1,6 +1,9 @@
 import { NextRequest } from "next/server";
 import { brandedFlightJson } from "@/lib/brandedFlightApiResponse";
 import { getFareRules } from "@/lib/airiqClient";
+import { isAiriqRestOriginal } from "@/lib/airiqRestPricingAdapter";
+import { buildLegacyFareRulesFromRest } from "@/lib/airiqRestFareRules";
+import type { AiriqRestOriginalData } from "@/types/airiqRest";
 
 export async function POST(req: NextRequest) {
 	try {
@@ -12,6 +15,12 @@ export async function POST(req: NextRequest) {
 				{ error: "Missing required parameters" },
 				{ status: 400 }
 			);
+		}
+
+		const restOriginal = (flight as { _airiqOriginal?: AiriqRestOriginalData })
+			?._airiqOriginal;
+		if (isAiriqRestOriginal(restOriginal)) {
+			return brandedFlightJson(buildLegacyFareRulesFromRest(restOriginal));
 		}
 
 		// Get agent credentials from environment

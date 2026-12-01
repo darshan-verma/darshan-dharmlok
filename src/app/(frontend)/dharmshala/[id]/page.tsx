@@ -21,6 +21,8 @@ import Footer from "@/components/landing/Footer";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { BookingRequestDialog } from "@/components/booking/BookingRequestDialog";
 import {
 	hasRichContent,
 	parseRichContent,
@@ -116,6 +118,7 @@ export default function DharmshalaDetailsPage() {
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
 	const [selectedImageIndex, setSelectedImageIndex] = useState(0);
+	const [requestOpen, setRequestOpen] = useState(false);
 
 	useEffect(() => {
 		if (!id) return;
@@ -523,12 +526,28 @@ export default function DharmshalaDetailsPage() {
 											</a>
 										</div>
 									)}
+									<Button className="w-full mt-4" onClick={() => setRequestOpen(true)}>
+										Request booking
+									</Button>
 								</div>
+							)}
+							{!data.address && (
+								<Button className="w-full" onClick={() => setRequestOpen(true)}>
+									Request booking
+								</Button>
 							)}
 						</div>
 					</div>
 				</div>
 			</section>
+
+			<BookingRequestDialog
+				open={requestOpen}
+				onOpenChange={setRequestOpen}
+				type="dharamshala"
+				targetId={data.id}
+				targetName={data.name}
+			/>
 
 			<Footer />
 		</div>

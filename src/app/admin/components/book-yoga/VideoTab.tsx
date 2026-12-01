@@ -10,6 +10,7 @@ import {
 	CardTitle,
 } from "@/components/ui/card";
 import { Edit } from "lucide-react";
+import { VideoEmbed } from "@/components/shared/VideoEmbed";
 import { YogaSession } from "./BookYogaTable";
 import VideoUploadTab from "./VideoUploadTab";
 
@@ -56,12 +57,11 @@ export default function VideoTab({ session, onUpdate }: VideoTabProps) {
 				{session.videos && session.videos.length > 0 ? (
 					<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 						{session.videos.map((video, index) => (
-							<div key={index} className="relative">
-								<video
-									src={video}
-									controls
-									className="w-full h-48 object-cover rounded-lg"
-									preload="metadata"
+							<div key={index} className="relative aspect-video overflow-hidden rounded-lg">
+								<VideoEmbed
+									url={video}
+									title={`Yoga video ${index + 1}`}
+									className="h-full w-full"
 								/>
 							</div>
 						))}

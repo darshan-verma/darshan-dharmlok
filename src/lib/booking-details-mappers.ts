@@ -98,6 +98,120 @@ export function airiqRetrieveResponseToNormalized(
 	if (response == null) return null;
 	const r = response as Record<string, unknown>;
 
+	// AirIQ REST booking details shape (booking_id + journeys[] or retrieveresponse.Journeys[])
+	const restJourneys = Array.isArray(r.journeys)
+		? r.journeys
+		: Array.isArray(r.Journeys)
+			? r.Journeys
+			: null;
+	if (restJourneys && restJourneys.length > 0) {
+		const bookingId =
+			typeof r.booking_id === "string"
+				? r.booking_id
+				: typeof r.AirIqPNR === "string"
+					? r.AirIqPNR
+					: undefined;
+		const status =
+			typeof r.status === "string"
+				? r.status
+				: typeof r.Status === "string"
+					? r.Status
+					: undefined;
+		const segments: NormalizedBookingSegment[] = [];
+		const passengers: NormalizedBookingPassenger[] = [];
+		let firstPnr =
+			typeof r.AirlinePNR === "string" ? r.AirlinePNR : undefined;
+		const seenPax = new Set<string>();
+
+		for (const j of restJourneys) {
+			const journey = j as Record<string, unknown>;
+			if (Array.isArray(journey.segments)) {
+				for (const s of journey.segments) {
+					const seg = s as Record<string, unknown>;
+					segments.push({
+						originCode: String(seg.from ?? ""),
+						destCode: String(seg.to ?? ""),
+						airlineCode:
+							typeof seg.airline_code === "string"
+								? seg.airline_code
+								: undefined,
+						airlineName:
+							typeof seg.airline_name === "string"
+								? seg.airline_name
+								: undefined,
+						flightNumber:
+							typeof seg.flight_number === "string"
+								? seg.flight_number
+								: undefined,
+						depTime:
+							typeof seg.departure_time === "string"
+								? seg.departure_time
+								: undefined,
+						arrTime:
+							typeof seg.arrival_time === "string"
+								? seg.arrival_time
+								: undefined,
+					});
+				}
+			}
+			if (Array.isArray(journey.passengers)) {
+				for (const p of journey.passengers) {
+					const pax = p as Record<string, unknown>;
+					const paxPnr =
+						typeof pax.airline_pnr === "string"
+							? pax.airline_pnr
+							: typeof pax.pnr === "string"
+								? pax.pnr
+								: undefined;
+					if (!firstPnr && paxPnr) firstPnr = paxPnr;
+					const key = `${pax.passenger_index ?? ""}:${pax.first_name ?? ""}:${pax.last_name ?? ""}`;
+					if (seenPax.has(key)) continue;
+					seenPax.add(key);
+					passengers.push({
+						title:
+							typeof pax.title === "string" ? pax.title : undefined,
+						firstName:
+							typeof pax.first_name === "string"
+								? pax.first_name
+								: undefined,
+						lastName:
+							typeof pax.last_name === "string"
+								? pax.last_name
+								: undefined,
+						paxType:
+							typeof pax.pax_type === "string"
+								? pax.pax_type
+								: undefined,
+						pnr: paxPnr,
+						ticketNumber:
+							typeof pax.ticket_number === "string"
+								? pax.ticket_number
+								: undefined,
+					});
+				}
+			}
+		}
+
+		const amount =
+			typeof r.amount === "number"
+				? r.amount
+				: typeof r.Amount === "number"
+					? r.Amount
+					: typeof (r.price as Record<string, unknown> | undefined)
+								?.total_fare === "number"
+						? ((r.price as Record<string, unknown>).total_fare as number)
+						: undefined;
+
+		return {
+			pnr: firstPnr || bookingId,
+			bookingId,
+			status,
+			segments: segments.length > 0 ? segments : undefined,
+			passengers: passengers.length > 0 ? passengers : undefined,
+			fare: amount != null ? { currency: "INR", amount } : undefined,
+		};
+	}
+
 	const pnr =
 		typeof r.PNR === "string"
 			? r.PNR

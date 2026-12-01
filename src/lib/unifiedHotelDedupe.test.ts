@@ -44,7 +44,7 @@ describe("normalizeHotelDedupeKey", () => {
 });
 
 describe("dedupeHotelResultsByNameAndCity", () => {
-	it("keeps cheaper listing as primary and records parallel suppliers", () => {
+	it("keeps the TBO listing visible and records TripJack as a parallel supplier", () => {
 		const tbo = hotel({
 			HotelCode: "T1",
 			source: "TBO",
@@ -61,30 +61,18 @@ describe("dedupeHotelResultsByNameAndCity", () => {
 		});
 		const out = dedupeHotelResultsByNameAndCity([tbo, tj]);
 		expect(out).toHaveLength(1);
-		expect(out[0].HotelCode).toBe("J1");
+		expect(out[0].HotelCode).toBe("T1");
 		expect(out[0].parallelSuppliers).toEqual([
-			{ source: "TBO", hotelCode: "T1" },
+			{ source: "TRIPJACK", hotelCode: "J1" },
 		]);
 	});
 
-	it("same lowest price: prefers TripJack as primary for visible listing", () => {
-		const tbo = hotel({
-			HotelCode: "T1",
-			source: "TBO",
-			HotelName: "Same Hotel",
-			CityName: "Delhi",
-			Rooms: [room(5000)],
-		});
-		const tj = hotel({
-			HotelCode: "J1",
-			source: "TRIPJACK",
-			HotelName: "Same Hotel",
-			CityName: "Delhi",
-			Rooms: [room(5000)],
-		});
-		const out = dedupeHotelResultsByNameAndCity([tbo, tj]);
-		expect(out).toHaveLength(1);
-		expect(out[0].HotelCode).toBe("J1");
-		expect(out[0].parallelSuppliers?.[0]?.hotelCode).toBe("T1");
+	it("never merges two TBO hotels or nameless listings", () => {
+		const a = hotel({ HotelCode: "T1", source: "TBO", HotelName: "Same", CityName: "Dubai" });
+		const b = hotel({ HotelCode: "T2", source: "TBO", HotelName: "Same", CityName: "Dubai" });
+		const c = hotel({ HotelCode: "T3", source: "TBO" });
+		const d = hotel({ HotelCode: "J1", source: "TRIPJACK" });
+		const out = dedupeHotelResultsByNameAndCity([a, b, c, d]);
+		expect(out.map((h) => h.HotelCode)).toEqual(["T1", "T2", "T3", "J1"]);
 	});
 });

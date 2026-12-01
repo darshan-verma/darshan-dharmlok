@@ -140,7 +140,7 @@ export default function AboutSection() {
                 animationNum={5}
                 timelineRef={heroRef}
                 customVariants={heroRevealVariants}
-                href="https://www.facebook.com/"
+                href="https://www.facebook.com/dharmlokofficial/"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="md:w-8 md:h-8 sm:w-6 w-5 sm:h-6 h-5 border border-orange-200 bg-orange-50 rounded-lg flex items-center justify-center cursor-pointer"
@@ -157,7 +157,7 @@ export default function AboutSection() {
                 animationNum={6}
                 timelineRef={heroRef}
                 customVariants={heroRevealVariants}
-                href="https://www.instagram.com/"
+                href="https://www.instagram.com/dharmlok_org/"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="md:w-8 md:h-8 sm:w-6 w-5 sm:h-6 h-5 border border-orange-200 bg-orange-50 rounded-lg flex items-center justify-center cursor-pointer"
@@ -174,17 +174,13 @@ export default function AboutSection() {
                 animationNum={7}
                 timelineRef={heroRef}
                 customVariants={heroRevealVariants}
-                href="https://www.youtube.com/"
+                href="https://x.com/Dharmlok_org"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="md:w-8 md:h-8 sm:w-6 w-5 sm:h-6 h-5 border border-orange-200 bg-orange-50 rounded-lg flex items-center justify-center cursor-pointer"
+                aria-label="X (Twitter)"
+                className="md:w-8 md:h-8 sm:w-6 w-5 sm:h-6 h-5 border border-orange-200 bg-orange-50 rounded-lg flex items-center justify-center cursor-pointer text-gray-800 font-bold text-xs sm:text-sm"
               >
-                <Image
-                  src="https://pro-section.ui-layouts.com/youtube.svg"
-                  alt="YouTube"
-                  width={24}
-                  height={24}
-                />
+                𝕏
               </TimelineContent>
             </div>
           </div>

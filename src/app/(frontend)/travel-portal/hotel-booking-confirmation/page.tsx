@@ -8,6 +8,7 @@ import React, {
 	Suspense,
 } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
+import TboHotelBookingStatus from "@/components/travel-portal/TboHotelBookingStatus";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -169,40 +170,8 @@ function ConfirmationContent() {
 	const hotelInfo = bookingDetails?.itemInfos?.HOTEL?.hInfo;
 	const displayName = hotelInfo?.name || hotelName;
 
-	if (isTboBooking && bookingStatus === "SUCCESS") {
-		return (
-			<div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-				<Card className="max-w-lg w-full">
-					<CardContent className="p-8 text-center space-y-6">
-						<CheckCircle className="w-14 h-14 text-green-600 mx-auto" />
-						<div>
-							<h2 className="text-xl font-bold text-gray-900 mb-2">
-								Guest details received
-							</h2>
-							<p className="text-gray-600">
-								We have saved your guest information for{" "}
-								{displayName || "your hotel"}. Our team will complete the TBO
-								booking and contact you shortly.
-							</p>
-							{checkIn && checkOut && (
-								<p className="text-sm text-gray-500 mt-3">
-									{checkIn} → {checkOut}
-								</p>
-							)}
-							<p className="text-xs text-gray-400 mt-2">
-								Reference: {bookingId}
-							</p>
-						</div>
-						<Button
-							className="w-full"
-							onClick={() => router.push("/travel-portal/hotel-search")}
-						>
-							Search more hotels
-						</Button>
-					</CardContent>
-				</Card>
-			</div>
-		);
+	if (isTboBooking && bookingId) {
+		return <TboHotelBookingStatus bookingId={bookingId} />;
 	}
 
 	// Polling state

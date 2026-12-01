@@ -28,6 +28,8 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
+import { VideoEmbed } from "@/components/shared/VideoEmbed";
+import { getYouTubeThumbnailUrl, isYouTubeUrl } from "@/lib/youtube";
 
 interface PaidYogaSession {
 	id: string;
@@ -375,10 +377,10 @@ export default function PaidYogaDetailsPage() {
 										onClick={() => setIsFullscreen(true)}
 									/>
 								) : (
-									<video
-										src={allMedia[currentMediaIndex].url}
-										controls
-										className="w-full h-full object-contain"
+									<VideoEmbed
+										url={allMedia[currentMediaIndex].url}
+										title={`Session video ${currentMediaIndex + 1}`}
+										className="h-full w-full"
 									/>
 								)}
 
@@ -464,6 +466,18 @@ export default function PaidYogaDetailsPage() {
 													fill
 													className="object-cover"
 												/>
+											) : isYouTubeUrl(media.url) ? (
+												<>
+													{/* eslint-disable-next-line @next/next/no-img-element */}
+													<img
+														src={getYouTubeThumbnailUrl(media.url)}
+														alt={`Video thumbnail ${index + 1}`}
+														className="absolute inset-0 h-full w-full object-cover"
+													/>
+													<div className="absolute inset-0 flex items-center justify-center bg-black/30">
+														<Play className="h-6 w-6 text-white" />
+													</div>
+												</>
 											) : (
 												<div className="w-full h-full bg-gray-800 flex items-center justify-center">
 													<Play className="h-6 w-6 text-white" />

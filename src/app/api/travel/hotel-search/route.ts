@@ -50,63 +50,120 @@ export async function GET(request: NextRequest) {
 		}
 
 		// Search the index - get more results initially to allow for proper sorting
-		const allResults = await prisma.tboSearchIndex.findMany({
-			where: whereClause,
-			take: limit * 10, // Get more results initially
-			select: {
-				id: true,
-				type: true,
-				displayName: true,
-				countryCode: true,
-				cityCode: true,
-				hotelCode: true,
-				priority: true,
-				searchText: true,
-			},
-		});
+		const select = {
+			id: true,
+			type: true,
+			displayName: true,
+			countryCode: true,
+			cityCode: true,
+			hotelCode: true,
+			priority: true,
+			searchText: true,
+		} as const;
+		const [placeResults, hotelResults] = await Promise.all([
+			whereClause.type && whereClause.type === "hotel"
+				? Promise.resolve([])
+				: prisma.tboSearchIndex.findMany({
+						where: {
+							...whereClause,
+							type: whereClause.type ?? { in: ["city", "country"] },
+						},
+						take: limit * 10,
+						select,
+					}),
+			whereClause.type && whereClause.type !== "hotel"
+				? Promise.resolve([])
+				: prisma.tboSearchIndex.findMany({
+						where: { ...whereClause, type: "hotel" },
+						take: Math.max(limit * 8, 40),
+						select,
+					}),
+		]);
+		let allResults = [...placeResults, ...hotelResults];
+
+		// Fallback: if the search index has no hotel hits, query TboHotel directly
+		// so hotel-wise autocomplete still works while the index is incomplete.
+		const wantsHotels = !whereClause.type || whereClause.type === "hotel";
+		if (wantsHotels && hotelResults.length === 0 && searchWords.length > 0) {
+			const hotelRows = await prisma.tboHotel.findMany({
+				where: {
+					AND: searchWords.map((word) => ({
+						hotelName: { contains: word, mode: "insensitive" as const },
+					})),
+				},
+				take: Math.max(limit * 5, 25),
+				select: {
+					id: true,
+					hotelCode: true,
+					hotelName: true,
+					cityCode: true,
+					cityName: true,
+					countryCode: true,
+					countryName: true,
+				},
+			});
+			allResults = [
+				...allResults,
+				...hotelRows.map((h) => ({
+					id: String(h.id),
+					type: "hotel",
+					displayName: h.cityName
+						? `${h.hotelName}, ${h.cityName}`
+						: h.hotelName,
+					countryCode: h.countryCode,
+					cityCode: h.cityCode,
+					hotelCode: h.hotelCode,
+					priority: 3,
+					searchText:
+						`${h.hotelName} ${h.cityName || ""} ${h.countryName || ""}`.toLowerCase(),
+				})),
+			];
+		}
 
 		console.log(`Found ${allResults.length} initial results`);
 
-		// Smart sorting: prioritize exact/close matches and cities/countries over hotels
+		const looksLikeHotelQuery =
+			searchWords.length >= 2 ||
+			/\b(hotel|resort|inn|palace|suites?|palace|villa|apart|marriott|hilton|hyatt|novotel|radisson|atlantis|oberoi|taj)\b/i.test(
+				searchText,
+			);
+
+		// Smart sorting: prioritize exact/close matches; prefer hotels for property-like queries
 		const sortedResults = allResults.sort((a, b) => {
 			const aName = a.displayName.toLowerCase();
 			const bName = b.displayName.toLowerCase();
 
-			// Check if the result starts with the search query (exact match at start)
+			const aExactName = aName.split(",")[0].trim() === searchText;
+			const bExactName = bName.split(",")[0].trim() === searchText;
+			if (aExactName && !bExactName) return -1;
+			if (!aExactName && bExactName) return 1;
+
 			const aStartsWith = aName.startsWith(searchText);
 			const bStartsWith = bName.startsWith(searchText);
-
 			if (aStartsWith && !bStartsWith) return -1;
 			if (!aStartsWith && bStartsWith) return 1;
 
-			// Check if the result contains the exact search as a word
-			const aExactWord = new RegExp(`\\b${searchText}\\b`).test(aName);
-			const bExactWord = new RegExp(`\\b${searchText}\\b`).test(bName);
-
+			const aExactWord = new RegExp(`\\b${searchText.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(aName);
+			const bExactWord = new RegExp(`\\b${searchText.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(bName);
 			if (aExactWord && !bExactWord) return -1;
 			if (!aExactWord && bExactWord) return 1;
 
-			// Prioritize cities and countries over hotels for better UX
-			// Cities should appear before hotels when searching location names
 			if (a.type !== b.type) {
-				// Country > City > Hotel
-				const typeOrder = { country: 0, city: 1, hotel: 2 };
+				const typeOrder = looksLikeHotelQuery
+					? { hotel: 0, city: 1, country: 2 }
+					: { country: 0, city: 1, hotel: 2 };
 				return (
 					typeOrder[a.type as keyof typeof typeOrder] -
 					typeOrder[b.type as keyof typeof typeOrder]
 				);
 			}
 
-			// If same type, sort by name
 			return aName.localeCompare(bName);
 		});
 
-		// Take only the requested limit after sorting
 		const results = sortedResults.slice(0, limit);
-
 		console.log(`Returning ${results.length} results after smart sorting`);
 
-		// Format results for frontend
 		const formattedResults = results.map((result) => ({
 			id: result.id,
 			type: result.type,

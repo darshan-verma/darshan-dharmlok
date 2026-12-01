@@ -1,6 +1,6 @@
 export type RichContent = { text: string; html: string | null };
 
-function sanitizeHtml(html: string): string {
+export function sanitizeHtml(html: string): string {
 	return html
 		.replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, "")
 		.replace(/<style[\s\S]*?>[\s\S]*?<\/style>/gi, "")

@@ -1,0 +1,1995 @@
+{
+  "sentAt": "2026-10-12T05:53:13.717Z",
+  "endpoint": "https://affiliate.tektravels.com/HotelAPI/Search",
+  "note": "First two parallel 100-code Search calls for Jaipur (122175), check-in 2026-10-13, check-out 2026-10-14, 1 adult, nationality IN. Both were sent at the same time.",
+  "requests": [
+    {
+      "batch": 1,
+      "hotelCodeCount": 100,
+      "request": {
+        "CheckIn": "2026-10-13",
+        "CheckOut": "2026-10-14",
+        "HotelCodes": "1085610,1191978,6436270,6328730,5016816,6263447,1768960,6538195,6542283,1482909,1771008,1125151,1054319,1125529,1512876,1406499,1125705,1569731,1356810,1741481,6240525,1736800,5025012,1088643,6537727,6270402,1125500,5115947,1125533,6439724,5030262,1825459,1484675,1734398,1819728,1125560,6443450,5870389,1356561,5026346,1366698,6544404,6436348,1285260,6123514,5949609,1125581,1511814,1125504,5855786,1197863,5100027,6433094,1569641,6465090,6501778,6546768,1545542,1737866,6188431,6532830,6509834,6591240,1125507,1085674,1891354,1443529,1013120,6435260,1285243,1059766,1593188,5955687,1737836,1364625,1366567,5019410,6436085,6413906,1740021,5889034,1744411,1818965,5388472,5019009,1681506,6142164,1734370,5848684,5026265,6533713,6188390,1356493,1356805,1442781,6185161,5392101,5200474,6185063,5221851",
+        "GuestNationality": "IN",
+        "PaxRooms": [
+          {
+            "Adults": 1,
+            "Children": 0,
+            "ChildrenAges": null
+          }
+        ],
+        "ResponseTime": 23,
+        "IsDetailedResponse": true,
+        "Filters": {
+          "Refundable": false,
+          "NoOfRooms": 0
+        }
+      },
+      "response": {
+        "Status": {
+          "Code": 200,
+          "Description": "Successful"
+        },
+        "HotelResult": [
+          {
+            "HotelCode": "1085674",
+            "Currency": "INR",
+            "Rooms": [
+              {
+                "Name": [
+                  "Super Deluxe,1 Queen Bed"
+                ],
+                "BookingCode": "1085674!TB!1!TB!3690200e-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "Breakfast buffet,Free self parking",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 8882.76
+                    }
+                  ]
+                ],
+                "TotalFare": 10586.24,
+                "TotalTax": 1703.48,
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "BreakFast",
+                "IsRefundable": false,
+                "WithTransfers": false,
+                "BeddingGroup": "Bedding type is not guaranteed and it will be allocated by hotel based on availability"
+              }
+            ]
+          },
+          {
+            "HotelCode": "1681506",
+            "Currency": "INR",
+            "Rooms": [
+              {
+                "Name": [
+                  "Heritage Villa with Private Pool,1 King Bed"
+                ],
+                "BookingCode": "1681506!TB!1!TB!3690200e-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "Free valet parking,Free breakfast",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 19014
+                    }
+                  ]
+                ],
+                "TotalFare": 22561.83,
+                "TotalTax": 3547.83,
+                "RoomPromotion": [
+                  "Member’s exclusive price"
+                ],
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "BreakFast",
+                "IsRefundable": false,
+                "WithTransfers": false,
+                "BeddingGroup": "Bedding type is not guaranteed and it will be allocated by hotel based on availability"
+              },
+              {
+                "Name": [
+                  "Luxury Villa With Private Pool Garden,1 Twin Bed"
+                ],
+                "BookingCode": "1681506!TB!2!TB!3690200e-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "Breakfast buffet,Free breakfast,Free valet parking",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 20534.37
+                    }
+                  ]
+                ],
+                "TotalFare": 24366.13,
+                "TotalTax": 3831.76,
+                "RoomPromotion": [
+                  "Member’s exclusive price"
+                ],
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "BreakFast",
+                "IsRefundable": false,
+                "WithTransfers": false,
+                "BeddingGroup": "Bedding type is not guaranteed and it will be allocated by hotel based on availability"
+              },
+              {
+                "Name": [
+                  "Royal Villa, Private Pool,1 Twin Bed"
+                ],
+                "BookingCode": "1681506!TB!3!TB!3690200e-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "Free valet parking,Breakfast buffet",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 24337.02
+                    }
+                  ]
+                ],
+                "TotalFare": 28879.02,
+                "TotalTax": 4542,
+                "RoomPromotion": [
+                  "Member’s exclusive price"
+                ],
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "BreakFast",
+                "IsRefundable": false,
+                "WithTransfers": false,
+                "BeddingGroup": "Bedding type is not guaranteed and it will be allocated by hotel based on availability"
+              },
+              {
+                "Name": [
+                  "Royal Exclusive Villa,1 Queen Bed"
+                ],
+                "BookingCode": "1681506!TB!4!TB!3690200e-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "Free valet parking,Breakfast buffet",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 113210.03
+                    }
+                  ]
+                ],
+                "TotalFare": 134336.75,
+                "TotalTax": 21126.72,
+                "RoomPromotion": [
+                  "Member’s exclusive price"
+                ],
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "BreakFast",
+                "IsRefundable": false,
+                "WithTransfers": false
+              }
+            ]
+          },
+          {
+            "HotelCode": "1088643",
+            "Currency": "INR",
+            "Rooms": [
+              {
+                "Name": [
+                  "Standard Room, 1 Double Bed"
+                ],
+                "BookingCode": "1088643!TB!1!TB!3690200e-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "Free breakfast,Free self parking",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 10985.65
+                    }
+                  ]
+                ],
+                "TotalFare": 13035.78,
+                "TotalTax": 2050.13,
+                "RoomPromotion": [
+                  "Member’s exclusive price"
+                ],
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "BreakFast",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "Standard Double/ Twin Room,1 Twin Bed"
+                ],
+                "BookingCode": "1088643!TB!2!TB!3690200e-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "Free breakfast,Free self parking",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 12972.09
+                    }
+                  ]
+                ],
+                "TotalFare": 15327.34,
+                "TotalTax": 2355.25,
+                "RoomPromotion": [
+                  "Member’s exclusive price"
+                ],
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "BreakFast",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "Deluxe Double Room,1 Twin Bed"
+                ],
+                "BookingCode": "1088643!TB!3!TB!3690200e-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "Free breakfast,Free self parking",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 14931.32
+                    }
+                  ]
+                ],
+                "TotalFare": 17641.69,
+                "TotalTax": 2710.37,
+                "RoomPromotion": [
+                  "Member’s exclusive price"
+                ],
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "BreakFast",
+                "IsRefundable": false,
+                "WithTransfers": false
+              }
+            ]
+          },
+          {
+            "HotelCode": "1125560",
+            "Currency": "INR",
+            "Rooms": [
+              {
+                "Name": [
+                  "Super Deluxe,1 Double Bed"
+                ],
+                "BookingCode": "1125560!TB!1!TB!3690200e-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "Free valet parking,Free self parking",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 1445.24
+                    }
+                  ]
+                ],
+                "TotalFare": 1529.06,
+                "TotalTax": 83.82,
+                "RoomPromotion": [
+                  "Member’s exclusive price,20% off food and beverage"
+                ],
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "Room_Only",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "Super Deluxe,1 Double Bed"
+                ],
+                "BookingCode": "1125560!TB!2!TB!3690200e-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "Free breakfast,Free valet parking,Free self parking",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 1765.31
+                    }
+                  ]
+                ],
+                "TotalFare": 1867.87,
+                "TotalTax": 102.55,
+                "RoomPromotion": [
+                  "Member’s exclusive price,20% off food and beverage"
+                ],
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "BreakFast",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "Super Deluxe Studio,1 Double Bed"
+                ],
+                "BookingCode": "1125560!TB!3!TB!3690200e-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "Free breakfast,Free valet parking,Free self parking",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 2408.73
+                    }
+                  ]
+                ],
+                "TotalFare": 2548.49,
+                "TotalTax": 139.76,
+                "RoomPromotion": [
+                  "Member’s exclusive price,20% off food and beverage"
+                ],
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "BreakFast",
+                "IsRefundable": false,
+                "WithTransfers": false
+              }
+            ]
+          },
+          {
+            "HotelCode": "1736800",
+            "Currency": "INR",
+            "Rooms": [
+              {
+                "Name": [
+                  "Deluxe Room Near Reception,1 King Bed"
+                ],
+                "BookingCode": "1736800!TB!1!TB!3690200e-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "Free self parking",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 2954.72
+                    }
+                  ]
+                ],
+                "TotalFare": 3108.04,
+                "TotalTax": 153.32,
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "Room_Only",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "Super Deluxe Room,1 King Bed"
+                ],
+                "BookingCode": "1736800!TB!2!TB!3690200e-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "Free self parking",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 3799.13
+                    }
+                  ]
+                ],
+                "TotalFare": 3996.52,
+                "TotalTax": 197.39,
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "Room_Only",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "Deluxe Room Near Reception,1 King Bed"
+                ],
+                "BookingCode": "1736800!TB!3!TB!3690200e-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "Free breakfast,Free self parking",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 3799.13
+                    }
+                  ]
+                ],
+                "TotalFare": 3996.52,
+                "TotalTax": 197.39,
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "BreakFast",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "Super Deluxe Room,1 King Bed"
+                ],
+                "BookingCode": "1736800!TB!4!TB!3690200e-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "Free breakfast,Free self parking",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 4642.82
+                    }
+                  ]
+                ],
+                "TotalFare": 4883.44,
+                "TotalTax": 240.62,
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "BreakFast",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "Heritage Classic Room,1 King Bed"
+                ],
+                "BookingCode": "1736800!TB!5!TB!3690200e-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "Free breakfast,Free self parking",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 5150.12
+                    }
+                  ]
+                ],
+                "TotalFare": 5417.1,
+                "TotalTax": 266.98,
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "BreakFast",
+                "IsRefundable": false,
+                "WithTransfers": false
+              }
+            ]
+          },
+          {
+            "HotelCode": "1054319",
+            "Currency": "INR",
+            "Rooms": [
+              {
+                "Name": [
+                  "Family Triple Room,1 Queen Bed and 3 Twin Futons"
+                ],
+                "BookingCode": "1054319!TB!1!TB!3690200e-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "Room Only",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 862.25
+                    }
+                  ]
+                ],
+                "TotalFare": 1152.11,
+                "TotalTax": 289.86,
+                "RoomPromotion": [
+                  "Save:10%"
+                ],
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "Room_Only",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "Family Quadruple Room,1 Queen Bed and 4 Twin Futons"
+                ],
+                "BookingCode": "1054319!TB!2!TB!3690200e-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "Room Only",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 1079.73
+                    }
+                  ]
+                ],
+                "TotalFare": 1441.55,
+                "TotalTax": 361.82,
+                "RoomPromotion": [
+                  "Save:10%"
+                ],
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "Room_Only",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "Family Studio,1 Queen Bed and 4 Twin Futons"
+                ],
+                "BookingCode": "1054319!TB!3!TB!3690200e-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "Room Only",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 1298.02
+                    }
+                  ]
+                ],
+                "TotalFare": 1732.81,
+                "TotalTax": 434.79,
+                "RoomPromotion": [
+                  "Save:10%"
+                ],
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "Room_Only",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "Family Studio Suite,4 Queen Beds and 3 Twin Futons"
+                ],
+                "BookingCode": "1054319!TB!4!TB!3690200e-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "Room Only",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 1731.24
+                    }
+                  ]
+                ],
+                "TotalFare": 2311.81,
+                "TotalTax": 580.57,
+                "RoomPromotion": [
+                  "Save:10%"
+                ],
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "Room_Only",
+                "IsRefundable": false,
+                "WithTransfers": false
+              }
+            ]
+          },
+          {
+            "HotelCode": "1125504",
+            "Currency": "INR",
+            "Rooms": [
+              {
+                "Name": [
+                  "Standard Double Room,1 Double Bed and 2 Twin Beds"
+                ],
+                "BookingCode": "1125504!TB!1!TB!3690200e-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "Free self parking",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 1194.19
+                    }
+                  ]
+                ],
+                "TotalFare": 1254.37,
+                "TotalTax": 60.18,
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "Room_Only",
+                "IsRefundable": false,
+                "WithTransfers": false
+              }
+            ]
+          },
+          {
+            "HotelCode": "1741481",
+            "Currency": "INR",
+            "Rooms": [
+              {
+                "Name": [
+                  "Basic Double Room,1 Double Bed"
+                ],
+                "BookingCode": "1741481!TB!1!TB!3690200e-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "Free breakfast,Free self parking",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 1596.4
+                    }
+                  ]
+                ],
+                "TotalFare": 1676.83,
+                "TotalTax": 80.43,
+                "RoomPromotion": [
+                  "Private sale"
+                ],
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 1676.8293621500002
+                  }
+                ],
+                "MealType": "BreakFast",
+                "IsRefundable": false,
+                "Supplements": [
+                  [
+                    {
+                      "Index": 1,
+                      "Type": "AtProperty",
+                      "Description": "mandatory_tax,mandatory_fee",
+                      "Price": 100,
+                      "Currency": "INR"
+                    }
+                  ]
+                ],
+                "WithTransfers": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "batch": 2,
+      "hotelCodeCount": 100,
+      "request": {
+        "CheckIn": "2026-10-13",
+        "CheckOut": "2026-10-14",
+        "HotelCodes": "5410289,6185836,6174834,5449725,5534637,1125509,1735566,5007728,1125514,1400964,1515365,1125652,6192340,1282750,1299228,1285276,5034531,1283125,1635644,1086698,6117603,5019913,1495061,1085616,1261852,5041504,5020281,5005440,5015197,6185397,6155091,6109207,6090299,5009476,6098648,6091354,5009517,6443947,5009532,6432767,6441973,5037580,5030740,5037490,6246157,6443043,6439397,6443965,6441416,5037484,5037503,5041182,5030519,5041379,5041240,1126128,5038530,5037433,5037413,5031507,5041241,5030136,1285255,6002153,6244421,6360690,6436559,1512753,5031850,5042859,5034908,5015034,5025454,5112195,1825541,6187768,6486602,1479207,1085744,6270095,1366633,1085761,1817058,1415244,6172201,1183427,6358480,1085641,1623401,6164781,6544872,5034720,1401704,6185169,5031142,5031143,5518770,1505262,1085712,6439521",
+        "GuestNationality": "IN",
+        "PaxRooms": [
+          {
+            "Adults": 1,
+            "Children": 0,
+            "ChildrenAges": null
+          }
+        ],
+        "ResponseTime": 23,
+        "IsDetailedResponse": true,
+        "Filters": {
+          "Refundable": false,
+          "NoOfRooms": 0
+        }
+      },
+      "response": {
+        "Status": {
+          "Code": 200,
+          "Description": "Successful"
+        },
+        "HotelResult": [
+          {
+            "HotelCode": "1086698",
+            "Currency": "INR",
+            "Rooms": [
+              {
+                "Name": [
+                  "Superior Twin Room,1 Twin Bed"
+                ],
+                "BookingCode": "1086698!TB!1!TB!3691801a-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "Free valet parking,Free self parking",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 4273.04
+                    }
+                  ]
+                ],
+                "TotalFare": 4488.23,
+                "TotalTax": 215.19,
+                "RoomPromotion": [
+                  "Member’s exclusive price"
+                ],
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 4488.22751585
+                  }
+                ],
+                "MealType": "Room_Only",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "Deluxe Room, 1 King Bed"
+                ],
+                "BookingCode": "1086698!TB!2!TB!3691801a-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "Free valet parking,Free self parking",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 5016.42
+                    }
+                  ]
+                ],
+                "TotalFare": 5268.99,
+                "TotalTax": 252.57,
+                "RoomPromotion": [
+                  "Member’s exclusive price"
+                ],
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 5268.9878122499995
+                  }
+                ],
+                "MealType": "Room_Only",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "Superior Twin Room,1 Twin Bed"
+                ],
+                "BookingCode": "1086698!TB!3!TB!3691801a-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "Free breakfast,Free valet parking,Free self parking",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 5016.42
+                    }
+                  ]
+                ],
+                "TotalFare": 5268.99,
+                "TotalTax": 252.57,
+                "RoomPromotion": [
+                  "Member’s exclusive price"
+                ],
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 5268.9878122499995
+                  }
+                ],
+                "MealType": "BreakFast",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "Deluxe Room, 1 King Bed"
+                ],
+                "BookingCode": "1086698!TB!4!TB!3691801a-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "Free breakfast,Free valet parking,Free self parking",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 5759.84
+                    }
+                  ]
+                ],
+                "TotalFare": 6049.71,
+                "TotalTax": 289.86,
+                "RoomPromotion": [
+                  "Member’s exclusive price"
+                ],
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 6049.7057313
+                  }
+                ],
+                "MealType": "BreakFast",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "Deluxe Twin Room,1 Twin Bed"
+                ],
+                "BookingCode": "1086698!TB!5!TB!3691801a-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "Free breakfast,Free valet parking,Free self parking",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 5759.84
+                    }
+                  ]
+                ],
+                "TotalFare": 6049.71,
+                "TotalTax": 289.86,
+                "RoomPromotion": [
+                  "Member’s exclusive price"
+                ],
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 6049.7057313
+                  }
+                ],
+                "MealType": "BreakFast",
+                "IsRefundable": false,
+                "WithTransfers": false
+              }
+            ]
+          },
+          {
+            "HotelCode": "1085744",
+            "Currency": "INR",
+            "Rooms": [
+              {
+                "Name": [
+                  "Deluxe Room with Complimentary Airport Pick up,2 Twin Beds"
+                ],
+                "BookingCode": "1085744!TB!1!TB!3691801a-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "Full Breakfast,Free self parking",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 5548.47
+                    }
+                  ]
+                ],
+                "TotalFare": 6762.15,
+                "TotalTax": 1213.69,
+                "RoomPromotion": [
+                  "Member’s exclusive price"
+                ],
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "BreakFast",
+                "IsRefundable": false,
+                "WithTransfers": false,
+                "BeddingGroup": "Bedding type is not guaranteed and it will be allocated by hotel based on availability"
+              },
+              {
+                "Name": [
+                  "Deluxe Room with Complimentary Airport Pick up,2 Twin Beds"
+                ],
+                "BookingCode": "1085744!TB!2!TB!3691801a-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "Half board",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 6950.35
+                    }
+                  ]
+                ],
+                "TotalFare": 8470,
+                "TotalTax": 1519.65,
+                "RoomPromotion": [
+                  "Member’s exclusive price"
+                ],
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "Half_Board",
+                "IsRefundable": false,
+                "WithTransfers": false,
+                "BeddingGroup": "Bedding type is not guaranteed and it will be allocated by hotel based on availability"
+              },
+              {
+                "Name": [
+                  "Super Deluxe Room with Complimentary Airport Pick up,1 Double Bed"
+                ],
+                "BookingCode": "1085744!TB!3!TB!3691801a-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "Free breakfast,Free self parking",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 9409.85
+                    }
+                  ]
+                ],
+                "TotalFare": 11467.69,
+                "TotalTax": 2057.84,
+                "RoomPromotion": [
+                  "Member’s exclusive price"
+                ],
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "BreakFast",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "Super Deluxe Room with Complimentary Airport Pick up,1 Double Bed"
+                ],
+                "BookingCode": "1085744!TB!4!TB!3691801a-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "Half board",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 10053.81
+                    }
+                  ]
+                ],
+                "TotalFare": 12212.52,
+                "TotalTax": 2158.7,
+                "RoomPromotion": [
+                  "Private sale"
+                ],
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "Half_Board",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "Superior Room with Full day use of Car with Chauffer and Complimentary Airport Pick Up,1 Double Bed"
+                ],
+                "BookingCode": "1085744!TB!5!TB!3691801a-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "Full Breakfast,Free self parking",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 14227.64
+                    }
+                  ]
+                ],
+                "TotalFare": 17350.01,
+                "TotalTax": 3122.36,
+                "RoomPromotion": [
+                  "Private sale"
+                ],
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "BreakFast",
+                "IsRefundable": false,
+                "WithTransfers": false,
+                "BeddingGroup": "Bedding type is not guaranteed and it will be allocated by hotel based on availability"
+              }
+            ]
+          },
+          {
+            "HotelCode": "6164781",
+            "Currency": "INR",
+            "Rooms": [
+              {
+                "Name": [
+                  "2 TWIN GUEST ROOM"
+                ],
+                "BookingCode": "6164781!TB!2!TB!3691801a-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "FREE WIFI",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 3969.57
+                    }
+                  ]
+                ],
+                "TotalFare": 4197.48,
+                "TotalTax": 227.91,
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "Room_Only",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "King Guest Room"
+                ],
+                "BookingCode": "6164781!TB!1!TB!3691801a-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "FREE WIFI",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 3969.57
+                    }
+                  ]
+                ],
+                "TotalFare": 4197.48,
+                "TotalTax": 227.91,
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "Room_Only",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "King Guest Room"
+                ],
+                "BookingCode": "6164781!TB!7!TB!3691801a-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "BREAKFAST,FREE WIFI",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 4406.65
+                    }
+                  ]
+                ],
+                "TotalFare": 4656.59,
+                "TotalTax": 249.94,
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "BreakFast",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "2 TWIN GUEST ROOM"
+                ],
+                "BookingCode": "6164781!TB!8!TB!3691801a-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "BREAKFAST,FREE WIFI",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 4406.65
+                    }
+                  ]
+                ],
+                "TotalFare": 4656.59,
+                "TotalTax": 249.94,
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "BreakFast",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "Room, 2 Twin Beds"
+                ],
+                "BookingCode": "6164781!TB!4!TB!3691801a-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "Free valet parking,Free self parking",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 4434.75
+                    }
+                  ]
+                ],
+                "TotalFare": 4662.65,
+                "TotalTax": 227.91,
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "Room_Only",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "Room, 1 King Bed"
+                ],
+                "BookingCode": "6164781!TB!3!TB!3691801a-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "Free valet parking,Free self parking",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 4434.75
+                    }
+                  ]
+                ],
+                "TotalFare": 4662.65,
+                "TotalTax": 227.91,
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "Room_Only",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "Room, 2 Twin Beds"
+                ],
+                "BookingCode": "6164781!TB!6!TB!3691801a-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "Free valet parking,Free breakfast,Free self parking",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 4860.81
+                    }
+                  ]
+                ],
+                "TotalFare": 5110.84,
+                "TotalTax": 250.03,
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "BreakFast",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "Room, 1 King Bed"
+                ],
+                "BookingCode": "6164781!TB!5!TB!3691801a-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "Free valet parking,Free breakfast,Free self parking",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 4860.81
+                    }
+                  ]
+                ],
+                "TotalFare": 5110.84,
+                "TotalTax": 250.03,
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "BreakFast",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "King Guest Room"
+                ],
+                "BookingCode": "6164781!TB!9!TB!3691801a-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "BREAKFAST,DINNER,FREE WIFI",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 4870.43
+                    }
+                  ]
+                ],
+                "TotalFare": 5146.64,
+                "TotalTax": 276.22,
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "Half_Board",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "2 TWIN GUEST ROOM"
+                ],
+                "BookingCode": "6164781!TB!10!TB!3691801a-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "BREAKFAST,DINNER,FREE WIFI",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 4870.43
+                    }
+                  ]
+                ],
+                "TotalFare": 5146.64,
+                "TotalTax": 276.22,
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "Half_Board",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "KING GUEST ROOM ARAVALLI RANGE VIEW"
+                ],
+                "BookingCode": "6164781!TB!11!TB!3691801a-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "FREE WIFI",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 5024.51
+                    }
+                  ]
+                ],
+                "TotalFare": 5309.2,
+                "TotalTax": 284.69,
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "Room_Only",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "2 Twin Guest Room Aravalli Range View"
+                ],
+                "BookingCode": "6164781!TB!12!TB!3691801a-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "FREE WIFI",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 5024.51
+                    }
+                  ]
+                ],
+                "TotalFare": 5309.2,
+                "TotalTax": 284.69,
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "Room_Only",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "2 Twin Guest Room Aravalli Range View"
+                ],
+                "BookingCode": "6164781!TB!15!TB!3691801a-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "BREAKFAST,FREE WIFI",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 5410.49
+                    }
+                  ]
+                ],
+                "TotalFare": 5717.21,
+                "TotalTax": 306.73,
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "BreakFast",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "KING GUEST ROOM ARAVALLI RANGE VIEW"
+                ],
+                "BookingCode": "6164781!TB!14!TB!3691801a-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "BREAKFAST,FREE WIFI",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 5410.49
+                    }
+                  ]
+                ],
+                "TotalFare": 5717.21,
+                "TotalTax": 306.73,
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "BreakFast",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "Room, 1 King Bed (Aravalli View)"
+                ],
+                "BookingCode": "6164781!TB!13!TB!3691801a-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "Free valet parking,Free breakfast,Free self parking",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 5969.27
+                    }
+                  ]
+                ],
+                "TotalFare": 6276,
+                "TotalTax": 306.73,
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "BreakFast",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "KING GUEST ROOM ARAVALLI RANGE VIEW"
+                ],
+                "BookingCode": "6164781!TB!16!TB!3691801a-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "BREAKFAST,DINNER,FREE WIFI",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 5871.21
+                    }
+                  ]
+                ],
+                "TotalFare": 7069.64,
+                "TotalTax": 1198.43,
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "Half_Board",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "2 Twin Guest Room Aravalli Range View"
+                ],
+                "BookingCode": "6164781!TB!17!TB!3691801a-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "BREAKFAST,DINNER,FREE WIFI",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 5871.21
+                    }
+                  ]
+                ],
+                "TotalFare": 7069.64,
+                "TotalTax": 1198.43,
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "Half_Board",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "King Deluxe Room"
+                ],
+                "BookingCode": "6164781!TB!18!TB!3691801a-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "FREE WIFI",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 6566.12
+                    }
+                  ]
+                ],
+                "TotalFare": 7906.94,
+                "TotalTax": 1340.82,
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "Room_Only",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "2 Twin Deluxe Room"
+                ],
+                "BookingCode": "6164781!TB!19!TB!3691801a-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "FREE WIFI",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 6566.12
+                    }
+                  ]
+                ],
+                "TotalFare": 7906.94,
+                "TotalTax": 1340.82,
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "Room_Only",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "King Deluxe Room"
+                ],
+                "BookingCode": "6164781!TB!20!TB!3691801a-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "BREAKFAST,FREE WIFI",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 6952.85
+                    }
+                  ]
+                ],
+                "TotalFare": 8371.56,
+                "TotalTax": 1418.71,
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "BreakFast",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "2 Twin Deluxe Room"
+                ],
+                "BookingCode": "6164781!TB!21!TB!3691801a-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "BREAKFAST,FREE WIFI",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 6952.85
+                    }
+                  ]
+                ],
+                "TotalFare": 8371.56,
+                "TotalTax": 1418.71,
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "BreakFast",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "King Deluxe Room"
+                ],
+                "BookingCode": "6164781!TB!22!TB!3691801a-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "BREAKFAST,DINNER,FREE WIFI",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 7415.87
+                    }
+                  ]
+                ],
+                "TotalFare": 8930.43,
+                "TotalTax": 1514.57,
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "Half_Board",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "2 Twin Deluxe Room"
+                ],
+                "BookingCode": "6164781!TB!23!TB!3691801a-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "BREAKFAST,DINNER,FREE WIFI",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 7415.87
+                    }
+                  ]
+                ],
+                "TotalFare": 8930.43,
+                "TotalTax": 1514.57,
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "Half_Board",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "One King Bedroom Suite"
+                ],
+                "BookingCode": "6164781!TB!24!TB!3691801a-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "BREAKFAST,FREE WIFI",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 10724.86
+                    }
+                  ]
+                ],
+                "TotalFare": 12904.75,
+                "TotalTax": 2179.89,
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "BreakFast",
+                "IsRefundable": false,
+                "WithTransfers": false
+              },
+              {
+                "Name": [
+                  "One King Bedroom Suite"
+                ],
+                "BookingCode": "6164781!TB!25!TB!3691801a-c601-11f1-8621-8630392bc930!TB!N!TB!AFF!",
+                "Inclusion": "BREAKFAST,DINNER,FREE WIFI",
+                "DayRates": [
+                  [
+                    {
+                      "BasePrice": 11578.42
+                    }
+                  ]
+                ],
+                "TotalFare": 13931.21,
+                "TotalTax": 2352.79,
+                "CancelPolicies": [
+                  {
+                    "FromDate": "11-10-2026 00:00:00",
+                    "ChargeType": "Fixed",
+                    "CancellationCharge": 0
+                  },
+                  {
+                    "FromDate": "12-10-2026 00:00:00",
+                    "ChargeType": "Percentage",
+                    "CancellationCharge": 100
+                  }
+                ],
+                "MealType": "Half_Board",
+                "IsRefundable": false,
+                "WithTransfers": false
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

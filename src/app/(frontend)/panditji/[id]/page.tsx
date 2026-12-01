@@ -13,6 +13,7 @@ import PoojaServicesViewer from "@/components/shared/PoojaServicesViewer";
 import PanditjiVideoGallery from "@/components/shared/PanditjiVideoGallery";
 import PanditjiPhotoGallery from "@/components/shared/PanditjiPhotoGallery";
 import { Button } from "@/components/ui/button";
+import { BookingRequestDialog } from "@/components/booking/BookingRequestDialog";
 import {
   Dialog,
   DialogContent,
@@ -87,6 +88,7 @@ export default function PanditjiDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [contactOpen, setContactOpen] = useState(false);
+  const [requestOpen, setRequestOpen] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -277,7 +279,7 @@ export default function PanditjiDetailsPage() {
                 <Button
                   className="flex-1 md:flex-none"
                   onClick={() => {
-                    setContactOpen(true);
+                    setRequestOpen(true);
                   }}
                 >
                   Book Now
@@ -365,6 +367,18 @@ export default function PanditjiDetailsPage() {
 
       {/* Add padding bottom when navbar is visible */}
       {selectedOffering && <div className="h-24" />}
+
+      <BookingRequestDialog
+        open={requestOpen}
+        onOpenChange={setRequestOpen}
+        type="pooja"
+        targetId={panditji.id}
+        targetName={
+          selectedOffering
+            ? `${panditji.name} — ${selectedOffering.details || "Pooja"}`
+            : panditji.name
+        }
+      />
 
       <Footer />
     </div>

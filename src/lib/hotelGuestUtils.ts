@@ -33,3 +33,22 @@ export function formatHotelDisplayDate(dateStr: string | null | undefined): stri
 		year: "numeric",
 	});
 }
+
+const STAR_WORDS: Record<string, number> = {
+	one: 1,
+	two: 2,
+	three: 3,
+	four: 4,
+	five: 5,
+};
+
+/** TBO sends ratings as numbers, "4", or words like "FourStar". */
+export function parseStarRating(value: unknown): number | undefined {
+	if (value == null || value === "") return undefined;
+	const n =
+		typeof value === "number"
+			? value
+			: parseInt(String(value), 10) ||
+				STAR_WORDS[String(value).toLowerCase().replace(/star.*$/, "").trim()];
+	return Number.isFinite(n) && n > 0 ? Math.min(5, Math.round(n)) : undefined;
+}

@@ -16,6 +16,10 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 
+const MAX_ROOMS = 6;
+const MAX_ADULTS_PER_ROOM = 8;
+const MAX_CHILDREN_PER_ROOM = 4;
+
 export interface RoomConfig {
 	adults: number;
 	children: number;
@@ -51,6 +55,7 @@ export default function RoomGuestSelector({
 	);
 
 	const addRoom = () => {
+		if (localRooms.length >= MAX_ROOMS) return;
 		const newRooms = [
 			...localRooms,
 			{ adults: 1, children: 0, childrenAges: [] },
@@ -157,6 +162,7 @@ export default function RoomGuestSelector({
 					<div className="flex items-center justify-between pb-4 border-b">
 						<div>
 							<div className="text-base font-semibold text-gray-900">Room</div>
+							<div className="text-sm text-gray-500">Max {MAX_ROOMS} rooms</div>
 						</div>
 						<div className="flex items-center gap-3">
 							<button
@@ -171,6 +177,7 @@ export default function RoomGuestSelector({
 							</span>
 							<button
 								onClick={addRoom}
+								disabled={localRooms.length >= MAX_ROOMS}
 								className="w-10 h-10 rounded-full border-2 border-gray-300 flex items-center justify-center hover:border-blue-600 hover:text-blue-600 transition-colors"
 							>
 								<Plus className="h-5 w-5" />
@@ -196,6 +203,9 @@ export default function RoomGuestSelector({
 									<div className="text-base font-semibold text-gray-900">
 										Adults
 									</div>
+									<div className="text-sm text-gray-500">
+										Min 1, max {MAX_ADULTS_PER_ROOM} per room
+									</div>
 								</div>
 								<div className="flex items-center gap-3">
 									<button
@@ -218,7 +228,7 @@ export default function RoomGuestSelector({
 										onClick={() =>
 											updateRoom(roomIndex, "adults", room.adults + 1)
 										}
-										disabled={room.adults >= 8}
+										disabled={room.adults >= MAX_ADULTS_PER_ROOM}
 										className="w-10 h-10 rounded-full border-2 border-gray-300 flex items-center justify-center hover:border-blue-600 hover:text-blue-600 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
 									>
 										<Plus className="h-5 w-5" />
@@ -232,7 +242,9 @@ export default function RoomGuestSelector({
 									<div className="text-base font-semibold text-gray-900">
 										Children
 									</div>
-									<div className="text-sm text-gray-500">0 - 17 Years Old</div>
+									<div className="text-sm text-gray-500">
+										1 - 17 years old, max {MAX_CHILDREN_PER_ROOM} per room
+									</div>
 								</div>
 								<div className="flex items-center gap-3">
 									<button
@@ -255,7 +267,7 @@ export default function RoomGuestSelector({
 										onClick={() =>
 											updateRoom(roomIndex, "children", room.children + 1)
 										}
-										disabled={room.children >= 4}
+										disabled={room.children >= MAX_CHILDREN_PER_ROOM}
 										className="w-10 h-10 rounded-full border-2 border-gray-300 flex items-center justify-center hover:border-blue-600 hover:text-blue-600 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
 									>
 										<Plus className="h-5 w-5" />
@@ -284,7 +296,7 @@ export default function RoomGuestSelector({
 														Child {childIndex + 1}
 													</label>
 													<Select
-														value={String(room.childrenAges[childIndex] || 3)}
+														value={String(room.childrenAges[childIndex] ?? 3)}
 														onValueChange={(value) =>
 															updateChildAge(
 																roomIndex,
@@ -297,15 +309,10 @@ export default function RoomGuestSelector({
 															<SelectValue placeholder="Age" />
 														</SelectTrigger>
 														<SelectContent>
-															{Array.from({ length: 18 }, (_, i) => i).map(
+															{Array.from({ length: 17 }, (_, i) => i + 1).map(
 																(age) => (
 																	<SelectItem key={age} value={String(age)}>
-																		{age === 0
-																			? "00"
-																			: age < 10
-																			? `0${age}`
-																			: String(age)}{" "}
-																		{age === 1 ? "yr" : "yrs"}
+																		{age} {age === 1 ? "yr" : "yrs"}
 																	</SelectItem>
 																)
 															)}

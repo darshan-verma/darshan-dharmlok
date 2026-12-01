@@ -7,6 +7,16 @@ import { Loader2, Minus, Plus, Play, Tag, IndianRupee } from "lucide-react";
 import Header from "@/components/landing/Header";
 import Footer from "@/components/landing/Footer";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { toast } from "@/lib/toast";
 
 interface Product {
   id: string;
@@ -33,6 +43,12 @@ export default function EShopProductPage() {
   const [quantity, setQuantity] = useState(1);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [isVideoPlaying, setIsVideoPlaying] = useState(false);
+  const [orderOpen, setOrderOpen] = useState(false);
+  const [orderName, setOrderName] = useState("");
+  const [orderEmail, setOrderEmail] = useState("");
+  const [orderPhone, setOrderPhone] = useState("");
+  const [orderAddress, setOrderAddress] = useState("");
+  const [orderSubmitting, setOrderSubmitting] = useState(false);
   const mainVideoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
@@ -282,14 +298,7 @@ export default function EShopProductPage() {
               size="lg"
               className="w-full md:w-auto min-w-[200px]"
               disabled={product.availableQty === 0}
-              onClick={() => {
-                // Placeholder: could integrate with cart/checkout
-                alert(
-                  `Buy Now: ${product.name} x ${quantity} = ₹${(
-                    product.pricePerUnit * quantity
-                  ).toLocaleString("en-IN")}`
-                );
-              }}
+              onClick={() => setOrderOpen(true)}
             >
               {product.availableQty === 0
                 ? "Out of stock"
@@ -312,6 +321,70 @@ export default function EShopProductPage() {
           </section>
         </div>
       </main>
+
+      <Dialog open={orderOpen} onOpenChange={setOrderOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Place order request</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              {product.name} x {quantity} = ₹
+              {(product.pricePerUnit * quantity).toLocaleString("en-IN")}
+            </p>
+            <div className="space-y-1">
+              <Label>Name</Label>
+              <Input value={orderName} onChange={(e) => setOrderName(e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label>Email</Label>
+              <Input value={orderEmail} onChange={(e) => setOrderEmail(e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label>Phone</Label>
+              <Input value={orderPhone} onChange={(e) => setOrderPhone(e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label>Address</Label>
+              <Textarea value={orderAddress} onChange={(e) => setOrderAddress(e.target.value)} />
+            </div>
+            <Button
+              className="w-full"
+              disabled={orderSubmitting}
+              onClick={async () => {
+                if (!orderName.trim() || !orderEmail.trim() || !orderPhone.trim()) {
+                  toast.error("Name, email and phone are required");
+                  return;
+                }
+                setOrderSubmitting(true);
+                try {
+                  const res = await fetch("/api/eshop-orders", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      customerName: orderName.trim(),
+                      email: orderEmail.trim(),
+                      phone: orderPhone.trim(),
+                      address: orderAddress.trim(),
+                      productId: product.id,
+                      quantity,
+                    }),
+                  });
+                  if (!res.ok) throw new Error("failed");
+                  toast.success("Order request submitted");
+                  setOrderOpen(false);
+                } catch {
+                  toast.error("Could not submit order request");
+                } finally {
+                  setOrderSubmitting(false);
+                }
+              }}
+            >
+              {orderSubmitting ? "Submitting..." : "Submit order request"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Footer />
     </div>

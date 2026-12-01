@@ -6,6 +6,8 @@ import Image from "next/image";
 import { Loader2, Play, ChevronLeft, ChevronRight, X } from "lucide-react";
 import Header from "@/components/landing/Header";
 import Footer from "@/components/landing/Footer";
+import { VideoEmbed } from "@/components/shared/VideoEmbed";
+import { getYouTubeThumbnailUrl, isYouTubeUrl } from "@/lib/youtube";
 
 interface YogaImage {
 	url: string;
@@ -253,14 +255,24 @@ export default function FreeYogaDetailsPage() {
 									className="relative aspect-video rounded-2xl overflow-hidden shadow-lg bg-gray-900 group"
 								>
 									{selectedVideo === videoUrl ? (
-										<video
-											controls
+										<VideoEmbed
+											url={videoUrl}
 											autoPlay
-											className="w-full h-full object-contain"
-											src={videoUrl}
+											title={`Yoga steps video ${index + 1}`}
+											className="h-full w-full"
 										/>
 									) : (
 										<>
+											{isYouTubeUrl(videoUrl) ? (
+												// eslint-disable-next-line @next/next/no-img-element
+												<img
+													src={getYouTubeThumbnailUrl(videoUrl)}
+													alt={`Yoga video ${index + 1}`}
+													className="absolute inset-0 h-full w-full object-cover"
+												/>
+											) : (
+												<div className="absolute inset-0 bg-gradient-to-br from-orange-400 to-yellow-500 opacity-50" />
+											)}
 											<div className="absolute inset-0 flex items-center justify-center">
 												<button
 													onClick={() => setSelectedVideo(videoUrl)}
@@ -269,8 +281,6 @@ export default function FreeYogaDetailsPage() {
 													<Play className="h-12 w-12 fill-current" />
 												</button>
 											</div>
-											{/* Thumbnail if available */}
-											<div className="absolute inset-0 bg-gradient-to-br from-orange-400 to-yellow-500 opacity-50" />
 										</>
 									)}
 								</div>

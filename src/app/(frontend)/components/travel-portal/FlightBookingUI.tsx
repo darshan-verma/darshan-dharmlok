@@ -30,6 +30,10 @@ interface HotelCity {
 	name: string;
 	country: string;
 	code?: string;
+	type?: "country" | "city" | "hotel";
+	hotelCode?: string;
+	cityCode?: string;
+	countryCode?: string;
 }
 
 interface CityLeg {
@@ -223,7 +227,11 @@ export default function FlightBookingUI() {
 		// Prepare search parameters for the API
 		const searchParams = new URLSearchParams();
 		searchParams.set("location", hotelLocation.name);
-		searchParams.set("locationCode", hotelLocation.code || "");
+		const cityCode = hotelLocation.cityCode || hotelLocation.code || "";
+		if (cityCode) searchParams.set("locationCode", cityCode);
+		if (hotelLocation.type === "hotel" && hotelLocation.hotelCode) {
+			searchParams.set("hotelCode", hotelLocation.hotelCode);
+		}
 		searchParams.set("checkIn", formatDate(checkInDate));
 		searchParams.set("checkOut", formatDate(checkOutDate));
 		searchParams.set("guestNationality", guestNationality);
@@ -231,6 +239,8 @@ export default function FlightBookingUI() {
 		searchParams.set("priceMin", String(priceRange.min));
 		searchParams.set("priceMax", String(priceRange.max));
 		searchParams.set("withPets", String(travellingWithPets));
+		searchParams.set("tboOnly", "1");
+		searchParams.set("uat", "1");
 
 		// Add room configurations
 		rooms.forEach((room, index) => {
@@ -515,15 +525,15 @@ export default function FlightBookingUI() {
 							</div>
 							<div className="flex flex-wrap items-center justify-center gap-2">
 								{[
-									{ city: "Mumbai, India" },
-									{ city: "Dubai, United Arab Emirates" },
-									{ city: "Bangkok, Thailand" },
+									{ city: "Mumbai, India", code: "144306" },
+									{ city: "Dubai, United Arab Emirates", code: "115936" },
+									{ city: "Bangkok, Thailand", code: "144092" },
 								].map((item) => (
 									<button
 										key={item.city}
 										onClick={() => {
 											const [name, country] = item.city.split(", ");
-											setHotelLocation({ name, country, code: "" });
+											setHotelLocation({ name, country, code: item.code });
 										}}
 										className="px-4 py-2 bg-gray-100 hover:bg-gray-200 rounded-full text-xs text-gray-700 transition-colors"
 									>

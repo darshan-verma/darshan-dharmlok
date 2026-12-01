@@ -98,6 +98,8 @@ export async function generateCacheKey(
 		normalizedRequest.rooms = params.rooms || 1;
 		normalizedRequest.adults = params.adults || 1;
 		normalizedRequest.children = params.children || 0;
+		if (params.childAges) normalizedRequest.childAges = params.childAges;
+		if (params.paxLayout) normalizedRequest.paxLayout = params.paxLayout;
 	} else {
 		// Flight search parameters
 		normalizedRequest.searchType = "flight";

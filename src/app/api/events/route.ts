@@ -162,21 +162,43 @@ export async function POST(req: NextRequest) {
 			status,
 		} = body as Omit<EventApi, "id" | "createdAt" | "updatedAt">;
 
-		const { translations, translationStatus } = prepareTranslationsForSave(
-			"event",
-			body
-		);
+		// Admin create modal may send flat title/description without locale.
+		// Default locale to "en" only when nested translations are absent so
+		// flat fields are captured without clobbering locale-tab saves.
+		const hasNestedTranslations =
+			body.translations &&
+			typeof body.translations === "object" &&
+			!Array.isArray(body.translations);
+		const translationBody = {
+			...body,
+			...(hasNestedTranslations || body.locale ? {} : { locale: "en" }),
+		};
 
-		const titleEn = getTranslation(
-			{ translations } as Record<string, unknown>,
-			"en",
-			"title"
-		);
+		const prepared = prepareTranslationsForSave("event", translationBody);
+		const translations = prepared.translations;
+		let translationStatus = prepared.translationStatus;
+
+		const flatTitle =
+			typeof body.title === "string" ? body.title.trim() : "";
+		const titleEn =
+			getTranslation(
+				{ translations } as Record<string, unknown>,
+				"en",
+				"title"
+			) || flatTitle;
 		if (!titleEn || !fromDate || !toDate || !category || !type || !status) {
 			return NextResponse.json(
 				{ error: "Missing required fields" },
 				{ status: 400 }
 			);
+		}
+
+		const enSlice = (translations.en ?? {}) as Record<string, unknown>;
+		if (!enSlice.title && flatTitle) {
+			translations.en = { ...enSlice, title: flatTitle };
+			translationStatus = prepareTranslationsForSave("event", {
+				translations,
+			}).translationStatus;
 		}
 
 		const { religiousCategories, category: legacyCategory } =

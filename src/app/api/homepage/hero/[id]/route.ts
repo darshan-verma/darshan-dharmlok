@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { revalidateHomepage } from "@/lib/revalidate-site";
 
 function mapSlide(s: {
   id: string;
@@ -95,6 +96,7 @@ export async function PUT(req: NextRequest) {
       where: { id },
       data: updateData,
     });
+    revalidateHomepage();
     return NextResponse.json(mapSlide(slide));
   } catch (error) {
     console.error("Error updating hero slide:", error);
@@ -113,6 +115,7 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: "Invalid ID" }, { status: 400 });
     }
     await prisma.homepageHeroSlide.delete({ where: { id } });
+    revalidateHomepage();
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Error deleting hero slide:", error);

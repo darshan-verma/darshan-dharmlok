@@ -28,7 +28,7 @@ export default function PolicyPageLayout({
 							Last updated: {lastUpdated}
 						</p>
 					)}
-					<div className="prose prose-lg max-w-none text-gray-700">
+					<div className="prose prose-lg max-w-none text-gray-700 [&_.legal-html>h1:first-child]:hidden">
 						{children}
 					</div>
 				</div>

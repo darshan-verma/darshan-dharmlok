@@ -10,6 +10,7 @@ import HotelFilters, {
 } from "@/components/travel-portal/HotelFilters";
 import HotelCard from "@/components/travel-portal/HotelCard";
 import MinimalHotelSearch from "@/components/travel-portal/MinimalHotelSearch";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
 	Select,
@@ -36,6 +37,18 @@ import {
 	HOTEL_CACHE_EXPIRY,
 } from "@/lib/searchCache";
 import { useSearchSession } from "@/hooks/useSearchSession";
+import { parseStarRating } from "@/lib/hotelGuestUtils";
+import {
+	buildRoomsWithAges,
+	hotelRoomPrice,
+	getTboSearchStartedAt,
+	markTboSearchStarted,
+	paxLayoutFromRoomParams,
+	parseChildAges,
+	clearTboSearchRooms,
+	stashTboSearchRooms,
+	TBO_SESSION_MS,
+} from "@/lib/tboHotelSession";
 
 /** Faster first paint: never block UI on image APIs */
 const INITIAL_HOTEL_DISPLAY = 25;
@@ -47,10 +60,12 @@ const IMAGE_PREFETCH_FIRST_WAVE = 8;
 const IMAGE_PREFETCH_SECOND_WAVE_DELAY_MS = 1000;
 const SKELETON_INITIAL_ROWS = 8;
 const SKELETON_TRIPJACK_PENDING_ROWS = 2;
+/** Slider upper bound; at this value the price filter has no upper limit. */
+const PRICE_SLIDER_MAX = 50000;
 
 function minRoomPrice(hotel: HotelResult): number {
 	return hotel.Rooms.reduce(
-		(min, room) => Math.min(min, room.TotalFare + room.TotalTax),
+		(min, room) => Math.min(min, hotelRoomPrice(room, hotel.source)),
 		Infinity,
 	);
 }
@@ -62,7 +77,7 @@ function computeFilteredHotelResults(
 	sortBy: string,
 	specificHotelCode: string | null,
 ): HotelResult[] {
-	let results = [...raw];
+	let results = raw.filter((hotel) => hotel.source !== "TRIPJACK");
 	if (specificHotelCode) {
 		results = results.filter(
 			(hotel) => String(hotel.HotelCode) === specificHotelCode,
@@ -86,7 +101,8 @@ function computeFilteredHotelResults(
 		const hotelPrice = minRoomPrice(hotel);
 		if (
 			hotelPrice < filters.priceRange[0] ||
-			hotelPrice > filters.priceRange[1]
+			(filters.priceRange[1] < PRICE_SLIDER_MAX &&
+				hotelPrice > filters.priceRange[1])
 		) {
 			return false;
 		}
@@ -128,6 +144,7 @@ function chunkArray<T>(arr: T[], size: number): T[][] {
 }
 
 const HOTEL_UI_SNAPSHOT_KEY = "hotelSearchUiSnapshot.v1";
+const RETURN_FROM_DETAILS_KEY = "hotelSearchReturnFromDetails";
 const HOTEL_HYDRATION_SNAPSHOT_KEY = "hotelSearchHydration.v1";
 const SNAPSHOT_VERSION = 1;
 
@@ -208,7 +225,8 @@ function HotelSearchContent() {
 	const restoreDisplayCountRef = useRef<number | null>(null);
 	const isRestoringSnapshotRef = useRef(false);
 
-	// Search session countdown (TripJack sessions last ~15 min)
+	// Listing shows only hotels returned in the TBO Search response.
+	const isTboOnlyMode = true;
 	const {
 		isExpired,
 		isWarning,
@@ -216,7 +234,7 @@ function HotelSearchContent() {
 		startSession,
 		clearSession,
 		isActive: sessionActive,
-	} = useSearchSession();
+	} = useSearchSession(isTboOnlyMode ? TBO_SESSION_MS : undefined);
 
 	useEffect(() => {
 		setTjNationalityCountryId(getTripjackGuestNationalityCountryId());
@@ -252,7 +270,7 @@ function HotelSearchContent() {
 
 	// Filter state
 	const [filters, setFilters] = useState<FilterState>({
-		priceRange: [0, 50000],
+		priceRange: [0, PRICE_SLIDER_MAX],
 		starRatings: [],
 		mealTypes: [],
 		refundable: false,
@@ -262,6 +280,7 @@ function HotelSearchContent() {
 	const [specificHotelCode, setSpecificHotelCode] = useState<string | null>(
 		searchParams.get("hotelCode"),
 	);
+	const tboOnly = isTboOnlyMode;
 
 	const [searchData, setSearchData] = useState<HotelSearchData | null>(() => {
 		const location = searchParams.get("location");
@@ -283,11 +302,14 @@ function HotelSearchContent() {
 			// If totals aren't present, derive totals from per-room params (room0Adults, room0Children, ...)
 			let derivedAdults = 0;
 			let derivedChildren = 0;
+			const derivedChildAges: string[] = [];
 			for (let i = 0; i < safeRooms; i++) {
 				const a = parseInt(searchParams.get(`room${i}Adults`) || "0");
 				const c = parseInt(searchParams.get(`room${i}Children`) || "0");
 				derivedAdults += Number.isFinite(a) ? a : 0;
 				derivedChildren += Number.isFinite(c) ? c : 0;
+				const ages = searchParams.get(`room${i}ChildrenAges`);
+				if (ages) derivedChildAges.push(ages);
 			}
 
 			const adultsTotal =
@@ -306,16 +328,37 @@ function HotelSearchContent() {
 			return {
 				location,
 				cityCode: locationCode || undefined,
+				hotelCode: searchParams.get("hotelCode") || undefined,
 				checkIn: new Date(checkIn),
 				checkOut: new Date(checkOut),
 				rooms: safeRooms,
 				adults: Number.isFinite(adultsTotal) && adultsTotal > 0 ? adultsTotal : 1,
 				children:
 					Number.isFinite(childrenTotal) && childrenTotal >= 0 ? childrenTotal : 0,
+				childAges: parseChildAges(
+					searchParams.get("childAges") ??
+						(derivedChildAges.length ? derivedChildAges.join(",") : null),
+					Number.isFinite(childrenTotal) && childrenTotal >= 0 ? childrenTotal : 0,
+				),
+				paxLayout:
+					searchParams.get("pax") ??
+					paxLayoutFromRoomParams((k) => searchParams.get(k), safeRooms) ??
+					undefined,
 			};
 		}
 		return null;
 	});
+	const stayNights =
+		searchData?.checkIn && searchData?.checkOut
+			? Math.max(
+					1,
+					Math.round(
+						(new Date(searchData.checkOut).getTime() -
+							new Date(searchData.checkIn).getTime()) /
+							86_400_000,
+					),
+				)
+			: 1;
 
 	// Scroll detection for sticky minimal header
 	useEffect(() => {
@@ -478,11 +521,14 @@ function HotelSearchContent() {
 			// Generate cache key
 			const cacheKey = await generateCacheKey({
 				cityCode: data.cityCode,
+				hotelCode: data.hotelCode,
 				checkIn: formatDate(data.checkIn),
 				checkOut: formatDate(data.checkOut),
 				rooms: data.rooms,
 				adults: data.adults,
 				children: data.children,
+				childAges: (data.childAges || []).join(","),
+				paxLayout: data.paxLayout,
 			});
 			currentCacheKeyRef.current = cacheKey;
 
@@ -502,10 +548,11 @@ function HotelSearchContent() {
 					setIsLoading(false);
 					setError(null);
 					// Intentionally skip hotel static detail prefetch on cached results.
-					startSession();
+					startSession(getTboSearchStartedAt() ?? undefined);
 					return;
 				}
 			}
+			clearTboSearchRooms();
 			console.log(
 				"🔍 Starting hotel search for:",
 				data.location,
@@ -521,15 +568,16 @@ function HotelSearchContent() {
 			}
 
 			// Prepare room config for unified server search
-			const adultsPerRoom = Math.floor(data.adults / data.rooms);
-			const childrenPerRoom = Math.floor(data.children / data.rooms);
-			const paxRooms = Array(data.rooms)
-				.fill(null)
-				.map(() => ({
-					Adults: adultsPerRoom || 1,
-					Children: childrenPerRoom,
-					ChildrenAges: Array(childrenPerRoom).fill(5),
-				}));
+			const paxRooms = buildRoomsWithAges(
+				data.rooms,
+				data.adults,
+				parseChildAges((data.childAges || []).join(","), data.children),
+				data.paxLayout,
+			).map((r) => ({
+				Adults: r.adults,
+				Children: r.children,
+				ChildrenAges: r.childrenAges,
+			}));
 
 			const roomsPayload = paxRooms.map((room) => ({
 				adults: room.Adults,
@@ -547,6 +595,9 @@ function HotelSearchContent() {
 				nationality: tjNationalityCountryId,
 				guestNationality: "IN",
 				dedupe: false,
+				...(data.hotelCode
+					? { hotelCodes: [String(data.hotelCode)] }
+					: {}),
 			};
 
 			const postUnified = async (mode: "tbo" | "tripjack") => {
@@ -603,6 +654,7 @@ function HotelSearchContent() {
 				setFilteredResults(visibleList);
 				setError(null);
 				startSession();
+				markTboSearchStarted();
 				hotelCache.set(cacheKey, {
 					results: syntheticResponse,
 					...cachePayload,
@@ -641,6 +693,10 @@ function HotelSearchContent() {
 				console.log(
 					`📊 TBO first: ${tboResults.length} hotels — showing now; TripJack loading in background`,
 				);
+				if (tboOnly) {
+					setIsTripjackPending(false);
+					applyMergedResults([...tboResults]);
+				} else {
 				setIsTripjackPending(true);
 				applyMergedResults([...tboResults]);
 
@@ -667,6 +723,12 @@ function HotelSearchContent() {
 						setIsTripjackPending(false);
 						console.error("❌ TripJack search error:", err);
 					});
+				}
+			} else if (tboOnly) {
+				setIsTripjackPending(false);
+				setError(
+					"No TBO hotels available for the selected dates and criteria. Please try different dates or adjust your search.",
+				);
 			} else {
 				let tjRes: UnifiedHotelSearchResponse;
 				try {
@@ -1105,11 +1167,23 @@ function HotelSearchContent() {
 				rooms: effectiveSearchData.rooms,
 				adults: effectiveSearchData.adults,
 				children: effectiveSearchData.children,
+				childAges: (effectiveSearchData.childAges || []).join(","),
+				paxLayout: effectiveSearchData.paxLayout,
 			});
 			currentCacheKeyRef.current = cacheKey;
 
-			const cached = hotelCache.get(cacheKey);
-			const uiSnapshot = loadUiSnapshot();
+			// Cached results are reused only when returning from hotel details; any other
+			// page load sends a fresh Search to the suppliers.
+			let returningFromDetails = false;
+			try {
+				returningFromDetails =
+					sessionStorage.getItem(RETURN_FROM_DETAILS_KEY) === cacheKey;
+				sessionStorage.removeItem(RETURN_FROM_DETAILS_KEY);
+			} catch {
+				// no-op
+			}
+			const cached = returningFromDetails ? hotelCache.get(cacheKey) : null;
+			const uiSnapshot = returningFromDetails ? loadUiSnapshot() : null;
 			if (uiSnapshot && uiSnapshot.cacheKey === cacheKey) {
 				isRestoringSnapshotRef.current = true;
 				setSortBy(uiSnapshot.sortBy);
@@ -1136,11 +1210,11 @@ function HotelSearchContent() {
 					results?.HotelResult || (Array.isArray(results) ? results : []);
 				setFilteredResults(Array.isArray(hotelResults) ? hotelResults : []);
 				setError(null);
-				startSession();
+				startSession(getTboSearchStartedAt() ?? undefined);
 				return;
 			}
 
-			await performSearch(effectiveSearchData);
+			await performSearch(effectiveSearchData, true);
 		};
 		void bootstrap();
 		// eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1156,17 +1230,19 @@ function HotelSearchContent() {
 		restoreDisplayCountRef.current = null;
 		setDisplayCount(INITIAL_HOTEL_DISPLAY);
 
-		// Clear specific hotel filter when doing a new search
-		setSpecificHotelCode(null);
+		setSpecificHotelCode(data.hotelCode ? String(data.hotelCode) : null);
 
 		// Clear cache for this specific search to force fresh results
 		const cacheKey = await generateCacheKey({
 			cityCode: data.cityCode,
+			hotelCode: data.hotelCode,
 			checkIn: formatDate(data.checkIn),
 			checkOut: formatDate(data.checkOut),
 			rooms: data.rooms,
 			adults: data.adults,
 			children: data.children,
+			childAges: (data.childAges || []).join(","),
+			paxLayout: data.paxLayout,
 		});
 
 		// Clear this specific cache entry to force fresh search
@@ -1181,6 +1257,14 @@ function HotelSearchContent() {
 			adults: data.adults.toString(),
 			children: data.children.toString(),
 		});
+		if (data.childAges?.length) params.set("childAges", data.childAges.join(","));
+		if (data.paxLayout) params.set("pax", data.paxLayout);
+		if (data.cityCode) params.set("locationCode", data.cityCode);
+		if (data.hotelCode) params.set("hotelCode", String(data.hotelCode));
+		if (tboOnly) {
+			params.set("tboOnly", "1");
+			params.set("uat", "1");
+		}
 
 		router.push(`/travel-portal/hotel-search?${params.toString()}`);
 		performSearch(data, true); // Force refresh
@@ -1316,11 +1400,36 @@ function HotelSearchContent() {
 		);
 		observer.observe(sentinel);
 		return () => observer.disconnect();
-	}, [filteredResults.length]);
+	}, [filteredResults.length, displayCount]);
+
+	const stashRoomsForDetails = (hotelCode: string) => {
+		if (!searchData) return;
+		const hotel = filteredResults.find(
+			(h) => String(h.HotelCode) === String(hotelCode),
+		);
+		if (!hotel?.Rooms?.length || hotel.source === "TRIPJACK") return;
+		stashTboSearchRooms({
+			hotelCode: String(hotel.HotelCode),
+			checkIn: searchData.checkIn.toISOString().split("T")[0],
+			checkOut: searchData.checkOut.toISOString().split("T")[0],
+			rooms: searchData.rooms,
+			adults: searchData.adults,
+			children: searchData.children,
+			paxLayout: searchData.paxLayout,
+			hotelRooms: hotel.Rooms,
+		});
+	};
 
 	// Handle booking - navigate to hotel details page with search params
 	const handleBook = (hotelCode: string) => {
 		if (!searchData) return;
+		if (isExpired) {
+			alert(
+				"Your search session has expired. Prices and availability may have changed — searching again.",
+			);
+			void performSearch(searchData, true);
+			return;
+		}
 		persistUiSnapshot();
 
 		// Find the hotel to check its source
@@ -1332,6 +1441,7 @@ function HotelSearchContent() {
 			// Do not block navigation; hotel details page still performs its own fetch.
 			void fetchHotelDetailsBatch([hotel]);
 		}
+		stashRoomsForDetails(hotelCode);
 
 		const params = new URLSearchParams({
 			hotelCode: hotelCode,
@@ -1340,6 +1450,10 @@ function HotelSearchContent() {
 			rooms: searchData.rooms.toString(),
 			adults: searchData.adults.toString(),
 			children: searchData.children.toString(),
+			...(searchData.childAges?.length && {
+				childAges: searchData.childAges.join(","),
+			}),
+			...(searchData.paxLayout && { pax: searchData.paxLayout }),
 			location: searchData.location,
 			...(hotel?.source === "TRIPJACK" && { source: "TRIPJACK" }),
 			...(hotel?.source === "TRIPJACK" &&
@@ -1348,6 +1462,7 @@ function HotelSearchContent() {
 				}),
 			...(hotel?.HotelName && { hotelName: hotel.HotelName }),
 			...(hotel?.StarRating && { rating: String(hotel.StarRating) }),
+			...(tboOnly && { tboOnly: "1", uat: "1" }),
 		});
 
 		router.push(`/travel-portal/hotel-details?${params.toString()}`);
@@ -1356,16 +1471,40 @@ function HotelSearchContent() {
 	// Handle view details
 	const handleViewDetails = (hotelCode: string) => {
 		persistUiSnapshot();
+		try {
+			if (currentCacheKeyRef.current) {
+				sessionStorage.setItem(RETURN_FROM_DETAILS_KEY, currentCacheKeyRef.current);
+			}
+		} catch {
+			// no-op
+		}
 		const hotel = filteredResults.find(
 			(h) => String(h.HotelCode) === String(hotelCode),
 		);
+		stashRoomsForDetails(hotelCode);
 		const params = new URLSearchParams({ hotelCode });
+		if (searchData) {
+			params.set("checkIn", searchData.checkIn.toISOString().split("T")[0]);
+			params.set("checkOut", searchData.checkOut.toISOString().split("T")[0]);
+			params.set("rooms", String(searchData.rooms));
+			params.set("adults", String(searchData.adults));
+			params.set("children", String(searchData.children));
+			if (searchData.childAges?.length) {
+				params.set("childAges", searchData.childAges.join(","));
+			}
+			if (searchData.paxLayout) params.set("pax", searchData.paxLayout);
+			params.set("location", searchData.location);
+		}
 		if (hotel?.source === "TRIPJACK") params.set("source", "TRIPJACK");
 		if (hotel?.source === "TRIPJACK" && tripjackListingCorrelationId) {
 			params.set("correlationId", tripjackListingCorrelationId);
 		}
 		if (hotel?.HotelName) params.set("hotelName", hotel.HotelName);
 		if (hotel?.StarRating) params.set("rating", String(hotel.StarRating));
+		if (tboOnly) {
+			params.set("tboOnly", "1");
+			params.set("uat", "1");
+		}
 		router.push(`/travel-portal/hotel-details?${params.toString()}`);
 	};
 
@@ -1397,6 +1536,7 @@ function HotelSearchContent() {
 						initialValues={searchData || undefined}
 						onSearch={handleSearch}
 					/>
+					{!tboOnly && (
 					<div className="mt-4 flex flex-wrap items-center gap-3 rounded-md border border-gray-100 bg-gray-50/80 px-3 py-2">
 						<span className="text-sm text-gray-600 shrink-0">
 							Guest nationality (TripJack rates)
@@ -1426,6 +1566,7 @@ function HotelSearchContent() {
 							</SelectContent>
 						</Select>
 					</div>
+					)}
 				</div>
 			</div>
 
@@ -1449,7 +1590,7 @@ function HotelSearchContent() {
 							<HotelFilters
 								filters={filters}
 								onFilterChange={setFilters}
-								priceRange={{ min: 0, max: 50000 }}
+								priceRange={{ min: 0, max: PRICE_SLIDER_MAX }}
 							/>
 						</div>
 					</aside>
@@ -1480,13 +1621,16 @@ function HotelSearchContent() {
 							<div className="flex items-center gap-3">
 								{!isLoading && filteredResults.length > 0 && (
 									<p className="text-gray-700">
-										Showing{" "}
-										<span className="font-bold">
-											{Math.min(displayCount, filteredResults.length)}
-										</span>{" "}
-										of{" "}
 										<span className="font-bold">{filteredResults.length}</span>{" "}
-										properties
+										properties found
+										<span className="text-sm text-gray-500">
+											{" "}
+											(showing{" "}
+											{Math.min(displayCount, filteredResults.length)}
+											{displayCount < filteredResults.length &&
+												" — scroll or use Show more"}
+											)
+										</span>
 									</p>
 								)}
 								{sessionActive &&
@@ -1595,8 +1739,8 @@ function HotelSearchContent() {
 									loadingDetails.has(hotelCodeKey);
 
 								// Calculate price range from all rooms
-								const prices = hotel.Rooms.map(
-									(room) => room.TotalFare + room.TotalTax,
+								const prices = hotel.Rooms.map((room) =>
+									hotelRoomPrice(room, hotel.source),
 								);
 								const minPrice = Math.min(...prices);
 								const maxPrice = Math.max(...prices);
@@ -1604,8 +1748,8 @@ function HotelSearchContent() {
 
 								// Get the cheapest room for display
 								const cheapestRoom = hotel.Rooms.reduce((cheapest, room) => {
-									const roomPrice = room.TotalFare + room.TotalTax;
-									const cheapestPrice = cheapest.TotalFare + cheapest.TotalTax;
+									const roomPrice = hotelRoomPrice(room, hotel.source);
+									const cheapestPrice = hotelRoomPrice(cheapest, hotel.source);
 									return roomPrice < cheapestPrice ? room : cheapest;
 								}, hotel.Rooms[0]);
 
@@ -1698,15 +1842,9 @@ function HotelSearchContent() {
 											? `Hotel ${hotel.HotelCode} (Loading...)`
 											: `Hotel ${hotel.HotelCode}`;
 
-								const starRating = hotelDetails?.HotelRating
-									? typeof hotelDetails.HotelRating === "string"
-										? parseInt(hotelDetails.HotelRating)
-										: hotelDetails.HotelRating
-									: hotel.StarRating
-										? typeof hotel.StarRating === "string"
-											? parseInt(hotel.StarRating)
-											: hotel.StarRating
-										: undefined;
+								const starRating =
+									parseStarRating(hotelDetails?.HotelRating) ??
+									parseStarRating(hotel.StarRating);
 
 								const location = hotelDetails
 									? `${hotelDetails.CityName || hotel.CityName || ""}, ${hotelDetails.CountryName || hotel.CountryName || ""}`.trim()
@@ -1729,11 +1867,10 @@ function HotelSearchContent() {
 										isDetailsLoading={isDetailsLoading}
 										onBookClick={handleBook}
 										onViewDetails={handleViewDetails}
-										ratings={{
-											score: 3.9,
-											count: 6472,
-											label: "Very Good",
-										}}
+										nights={stayNights}
+										roomsRequested={searchData?.rooms}
+										adults={searchData?.adults}
+										childCount={searchData?.children}
 										priceRange={
 											hasMultiplePrices
 												? { min: minPrice, max: maxPrice }
@@ -1762,9 +1899,17 @@ function HotelSearchContent() {
 							{displayCount < filteredResults.length && (
 								<div
 									ref={sentinelRef}
-									className="flex justify-center py-6"
+									className="flex flex-col items-center gap-3 py-6"
 								>
 									<Loader2 className="h-6 w-6 animate-spin text-orange-500" />
+									<Button
+										variant="outline"
+										onClick={() =>
+											setDisplayCount((prev) => prev + HOTEL_SCROLL_CHUNK)
+										}
+									>
+										Show more ({filteredResults.length - displayCount} remaining)
+									</Button>
 								</div>
 							)}
 						</div>

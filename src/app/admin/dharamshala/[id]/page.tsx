@@ -39,38 +39,13 @@ export default function DharamshalaDetailPage() {
 	const [travelByRoad, setTravelByRoad] = useState<string[]>([]);
 	const [contentLocale, setContentLocale] = useState<ContentLang>("en");
 
-	useEffect(() => {
-		if (editedDharamshala) {
-			setTravelByAir(
-				Array.isArray(editedDharamshala.travelByAir)
-					? editedDharamshala.travelByAir
-					: editedDharamshala.travelByAir
-					? [editedDharamshala.travelByAir]
-					: []
-			);
-			setTravelByTrain(
-				Array.isArray(editedDharamshala.travelByTrain)
-					? editedDharamshala.travelByTrain
-					: editedDharamshala.travelByTrain
-					? [editedDharamshala.travelByTrain]
-					: []
-			);
-			setTravelByBus(
-				Array.isArray(editedDharamshala.travelByBus)
-					? editedDharamshala.travelByBus
-					: editedDharamshala.travelByBus
-					? [editedDharamshala.travelByBus]
-					: []
-			);
-			setTravelByRoad(
-				Array.isArray(editedDharamshala.travelByRoad)
-					? editedDharamshala.travelByRoad
-					: editedDharamshala.travelByRoad
-					? [editedDharamshala.travelByRoad]
-					: []
-			);
+	const toStringArray = (value: unknown): string[] => {
+		if (Array.isArray(value)) {
+			return value.map((item) => String(item)).filter((item) => item.trim() !== "");
 		}
-	}, [editedDharamshala]);
+		if (typeof value === "string" && value.trim()) return [value];
+		return [];
+	};
 
 	// Fetch dharamshala data
 	useEffect(() => {
@@ -87,6 +62,10 @@ export default function DharamshalaDetailPage() {
 				setEditedDharamshala(mapped);
 				setContentLocale("en");
 				setAmenities(data.amenities || []);
+				setTravelByAir(toStringArray(data.travelByAir));
+				setTravelByTrain(toStringArray(data.travelByTrain));
+				setTravelByBus(toStringArray(data.travelByBus));
+				setTravelByRoad(toStringArray(data.travelByRoad));
 				setDharamshalaFaqs(data.dharamshalaFaqs || []);
 				setImageFiles(
 					Array.isArray(data.imageFile)
@@ -131,10 +110,10 @@ export default function DharamshalaDetailPage() {
 			const recordForTranslations = {
 				...(editedDharamshala as unknown as Record<string, unknown>),
 				amenities,
-				travelByAir,
-				travelByTrain,
-				travelByBus,
-				travelByRoad,
+				travelByAir: toStringArray(travelByAir),
+				travelByTrain: toStringArray(travelByTrain),
+				travelByBus: toStringArray(travelByBus),
+				travelByRoad: toStringArray(travelByRoad),
 			};
 			const translations = finalizeTranslationsPayload(
 				recordForTranslations,
@@ -154,17 +133,21 @@ export default function DharamshalaDetailPage() {
 					dharamshalaFaqs,
 					imageFile: imageFiles,
 					videoFile: videoFiles,
-					travelByAir,
-					travelByTrain,
-					travelByBus,
-					travelByRoad,
+					travelByAir: toStringArray(travelByAir),
+					travelByTrain: toStringArray(travelByTrain),
+					travelByBus: toStringArray(travelByBus),
+					travelByRoad: toStringArray(travelByRoad),
 				}),
 			});
 			if (!response.ok) throw new Error("Failed to update dharamshala");
 			const updated = await response.json();
 			setDharamshala(updated);
-			setEditedDharamshala(updated); // <-- Make sure to update this!
+			setEditedDharamshala(updated);
 			setAmenities(updated.amenities || []);
+			setTravelByAir(toStringArray(updated.travelByAir));
+			setTravelByTrain(toStringArray(updated.travelByTrain));
+			setTravelByBus(toStringArray(updated.travelByBus));
+			setTravelByRoad(toStringArray(updated.travelByRoad));
 			setDharamshalaFaqs(updated.dharamshalaFaqs || []);
 			setImageFiles(
 				Array.isArray(updated.imageFile)

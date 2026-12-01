@@ -12,8 +12,40 @@ import {
 	splitCombinedReturnPriceInfos,
 } from "@/lib/airiqBookPayload";
 import { resolveAiriqTripBookContext } from "@/lib/airiqTripContext";
+import { getSeatMapRest } from "@/lib/airiqRestClient";
+import { flattenSeatMap } from "@/lib/airiqRestNormalize";
+import type { AiriqRestRepriceResponse, AiriqRestSeat } from "@/types/airiqRest";
 import type { FlightResult } from "@/types/tbo";
 import type { PassengerDetail } from "@/types/tbo";
+
+function adaptRestSeatsToFlightSeat(seats: AiriqRestSeat[] | undefined) {
+	if (!seats?.length) return null;
+	const byFlight = new Map<string, AiriqRestSeat[]>();
+	for (const seat of seats) {
+		const key = `${seat.journey_index}:${seat.segment_index}`;
+		if (!byFlight.has(key)) byFlight.set(key, []);
+		byFlight.get(key)!.push(seat);
+	}
+	return [...byFlight.entries()].map(([key, list]) => {
+		const [journey_index, segment_index] = key.split(":").map(Number);
+		return {
+			journey_index,
+			segment_index,
+			SeatDetails: list.map((s) => ({
+				SeatID: s.code,
+				SeatNumber: s.desc || s.code,
+				Amount: String(s.amount ?? 0),
+				Available: s.available !== false && s.is_available !== false,
+				Infant: Boolean(s.infant),
+				ExitRow: Boolean(s.exit_row),
+				Code: s.code,
+				Description: s.desc || s.code,
+				journey_index,
+				segment_index,
+			})),
+		};
+	});
+}
 
 /**
  * POST /api/travel/airiq/seat-map
@@ -47,6 +79,67 @@ export async function POST(req: NextRequest) {
 				{ error: "Missing required parameters" },
 				{ status: 400 }
 			);
+		}
+
+		const restPricing = pricingData as
+			| (AiriqPricingResponse & {
+					_airiqRest?: boolean;
+					_airiqRestReprice?: AiriqRestRepriceResponse;
+			  })
+			| undefined;
+
+		if (restPricing?._airiqRest && restPricing._airiqRestReprice) {
+			const itineraryId = restPricing._airiqRestReprice.itinerary_id;
+			const seatApplicable =
+				restPricing._airiqRestReprice.booking_requirements?.seat_applicable;
+			if (!seatApplicable) {
+				return brandedFlightJson({
+					FlightSeat: null,
+					ResponseStatus: {
+						ResultCode: "0",
+						Error: "Seat selection is not available for this flight",
+						SequenceID: itineraryId,
+					},
+					message: "Seat selection is not available for this flight",
+					_airiqRest: true,
+				});
+			}
+			try {
+				const seatMap = await getSeatMapRest(itineraryId);
+				const flatSeats = flattenSeatMap(seatMap);
+				const flightSeat = adaptRestSeatsToFlightSeat(flatSeats);
+				const errMsg = Array.isArray(seatMap.errors)
+					? seatMap.errors
+							.map((e) =>
+								typeof e === "string" ? e : e?.message || String(e),
+							)
+							.find(Boolean)
+					: undefined;
+				return brandedFlightJson({
+					FlightSeat: flightSeat,
+					ResponseStatus: {
+						ResultCode: flightSeat?.length ? "1" : "0",
+						Error: flightSeat?.length
+							? ""
+							: errMsg || "No seats returned",
+						SequenceID: itineraryId,
+					},
+					_airiqRest: true,
+					_airiqRestSeatMap: seatMap,
+				});
+			} catch (err) {
+				const msg = err instanceof Error ? err.message : "Seat map failed";
+				return brandedFlightJson({
+					FlightSeat: null,
+					ResponseStatus: {
+						ResultCode: "0",
+						Error: msg,
+						SequenceID: itineraryId,
+					},
+					message: msg,
+					_airiqRest: true,
+				});
+			}
 		}
 
 		const agentId = process.env.AIRIQ_AGENT_ID;

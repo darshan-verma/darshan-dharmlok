@@ -66,15 +66,21 @@ export default function ContactUsSection() {
 	const handleSubmit = async (e: React.FormEvent) => {
 		e.preventDefault();
 		setIsSubmitting(true);
-
-		// Simulate form submission
-		await new Promise((resolve) => setTimeout(resolve, 2000));
-
-		setIsSubmitting(false);
-		setSubmitSuccess(true);
-		setFormData({ name: "", email: "", phone: "", subject: "", message: "" });
-
-		setTimeout(() => setSubmitSuccess(false), 5000);
+		try {
+			const res = await fetch("/api/enquiries", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify(formData),
+			});
+			if (!res.ok) throw new Error("failed");
+			setSubmitSuccess(true);
+			setFormData({ name: "", email: "", phone: "", subject: "", message: "" });
+			setTimeout(() => setSubmitSuccess(false), 5000);
+		} catch {
+			setSubmitSuccess(false);
+		} finally {
+			setIsSubmitting(false);
+		}
 	};
 
 	const containerVariants = {
@@ -122,7 +128,7 @@ export default function ContactUsSection() {
 				<CheckCircle className="w-4 h-4 absolute -top-1 -right-1 text-orange-400" />
 			),
 			title: "Call Us",
-			description: "+91 98765 43210",
+			description: "+91 9594113335-36-37",
 			action: "Call Now",
 		},
 		{

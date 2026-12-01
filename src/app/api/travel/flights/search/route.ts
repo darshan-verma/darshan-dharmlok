@@ -9,6 +9,13 @@ import {
 	convertTboToAiriqParams,
 	convertAiriqToTboFormat,
 } from "@/lib/airiqClient";
+import { isAiriqRestEnabled } from "@/services/airiqRestAuth";
+import { searchFlightsRest } from "@/lib/airiqRestClient";
+import {
+	airiqRestRawHasFlights,
+	convertAiriqRestToTboFormat,
+	convertTboToAiriqRestParams,
+} from "@/lib/airiqRestSearchConvert";
 import {
 	buildTripjackAirSearchRequest,
 	convertTripjackSearchToTboFormat,
@@ -27,6 +34,7 @@ import {
 } from "@/lib/flightSearchMergePipeline";
 import type { FlightResult, FlightSegment, FlightSearchResponse } from "@/types/tbo";
 import type { AiriqFlightSearchResponse } from "@/types/airiq";
+import type { AiriqRestSearchResponse } from "@/types/airiqRest";
 import type { TripjackAirSearchResponse } from "@/types/tripjackFlight";
 import {
 	logTravelActivity,
@@ -150,8 +158,32 @@ function annotateTripjackFlights(flights: FlightSearchResponse | null) {
 
 type FirstWin =
 	| { source: "TBO"; raw: FlightSearchResponse }
-	| { source: "AIRiQ"; raw: AiriqFlightSearchResponse }
+	| {
+			source: "AIRiQ";
+			raw: AiriqFlightSearchResponse | AiriqRestSearchResponse;
+			apiVersion?: "legacy" | "rest";
+	  }
 	| { source: "TRIPJACK"; raw: NonNullable<Awaited<ReturnType<typeof searchTripjackFlights>>> };
+
+function convertAiriqRawToTbo(
+	raw: AiriqFlightSearchResponse | AiriqRestSearchResponse,
+	journeyType?: string,
+	apiVersion?: "legacy" | "rest",
+): FlightSearchResponse {
+	const useRest =
+		apiVersion === "rest" ||
+		(raw && typeof raw === "object" && "search_id" in raw && "results" in raw);
+	if (useRest) {
+		return convertAiriqRestToTboFormat(
+			raw as AiriqRestSearchResponse,
+			journeyType,
+		);
+	}
+	return convertAiriqToTboFormat(
+		raw as AiriqFlightSearchResponse,
+		journeyType,
+	) as FlightSearchResponse;
+}
 
 function providersFromFirstWin(
 	first: FirstWin,
@@ -178,10 +210,11 @@ function providersFromFirstWin(
 		tboFlights = first.raw;
 		annotateTboFlights(tboFlights);
 	} else if (first.source === "AIRiQ") {
-		airiqFlights = convertAiriqToTboFormat(
+		airiqFlights = convertAiriqRawToTbo(
 			first.raw,
 			body.JourneyType,
-		) as FlightSearchResponse;
+			first.apiVersion,
+		);
 		annotateAiriqFlights(airiqFlights);
 	} else {
 		if (!tripjackPayload) {
@@ -205,7 +238,9 @@ function providersFromFirstWin(
 
 function processSettledIntoProviders(
 	tboResult: PromiseSettledResult<FlightSearchResponse>,
-	airiqResult: PromiseSettledResult<AiriqFlightSearchResponse | null>,
+	airiqResult: PromiseSettledResult<
+		AiriqFlightSearchResponse | AiriqRestSearchResponse | null
+	>,
 	tripjackResult: PromiseSettledResult<unknown>,
 	body: {
 		JourneyType?: string;
@@ -232,10 +267,14 @@ function processSettledIntoProviders(
 
 	let airiqFlights: FlightSearchResponse | null = null;
 	if (airiqResult.status === "fulfilled" && airiqResult.value) {
-		airiqFlights = convertAiriqToTboFormat(
-			airiqResult.value as AiriqFlightSearchResponse,
+		const raw = airiqResult.value as
+			| AiriqFlightSearchResponse
+			| AiriqRestSearchResponse;
+		airiqFlights = convertAiriqRawToTbo(
+			raw,
 			body.JourneyType,
-		) as FlightSearchResponse;
+			isAiriqRestEnabled() ? "rest" : "legacy",
+		);
 		annotateAiriqFlights(airiqFlights);
 	} else if (airiqResult.status === "rejected") {
 		console.error("AIRiQ search failed:", airiqResult.reason);
@@ -605,18 +644,32 @@ export async function POST(request: NextRequest) {
 			}
 		}
 
-		let airiqParams;
+		const useAiriqRest = isAiriqRestEnabled();
+		let airiqParams: ReturnType<typeof convertTboToAiriqParams> | null = null;
+		let airiqRestParams: ReturnType<typeof convertTboToAiriqRestParams> | null =
+			null;
 		try {
-			airiqParams = convertTboToAiriqParams({
-				...searchParams,
-				SpecialReturnChannel: body.SpecialReturnChannel,
-			});
-			// AIRiQ: no multi-city or TBO-only advance search (JT=4). Special Return (JT=5) uses TripType Y.
-			if (journeyType === "3" || journeyType === "4") {
+			if (journeyType === "4") {
+				// Advance search: skip AirIQ
 				airiqParams = null;
+				airiqRestParams = null;
+			} else if (useAiriqRest) {
+				airiqRestParams = convertTboToAiriqRestParams({
+					...searchParams,
+					SpecialReturnChannel: body.SpecialReturnChannel,
+				});
+			} else if (journeyType === "3") {
+				// Legacy multi-city not supported
+				airiqParams = null;
+			} else {
+				airiqParams = convertTboToAiriqParams({
+					...searchParams,
+					SpecialReturnChannel: body.SpecialReturnChannel,
+				});
 			}
 		} catch (_err) {
 			airiqParams = null;
+			airiqRestParams = null;
 		}
 
 		const tripjackPayload =
@@ -630,9 +683,21 @@ export async function POST(request: NextRequest) {
 			PROVIDER_TIMEOUT_MS,
 			"TBO",
 		);
-		const airiqP = airiqParams
-			? withTimeout(searchAiriqFlights(airiqParams), PROVIDER_TIMEOUT_MS, "AIRiQ")
-			: Promise.resolve(null);
+		const airiqP: Promise<
+			AiriqRestSearchResponse | AiriqFlightSearchResponse | null
+		> = airiqRestParams
+			? withTimeout(
+					searchFlightsRest(airiqRestParams),
+					PROVIDER_TIMEOUT_MS,
+					"AIRiQ",
+				)
+			: airiqParams
+				? withTimeout(
+						searchAiriqFlights(airiqParams),
+						PROVIDER_TIMEOUT_MS,
+						"AIRiQ",
+					)
+				: Promise.resolve(null);
 		const tjP = tripjackPayload
 			? withTimeout(
 					searchTripjackFlights(tripjackPayload),
@@ -648,13 +713,30 @@ export async function POST(request: NextRequest) {
 			}),
 		];
 
-		if (airiqParams) {
+		if (airiqRestParams || airiqParams) {
 			firstCandidates.push(
 				withTimeout(airiqP, AIRIQ_FIRST_MS, "AIRiQ").then((raw) => {
-					if (!raw || !airiqRawHasFlights(raw, journeyType)) {
+					if (!raw) throw new Error("AIRiQ empty");
+					if (airiqRestParams) {
+						const restRaw = raw as AiriqRestSearchResponse;
+						if (!airiqRestRawHasFlights(restRaw, journeyType)) {
+							throw new Error("AIRiQ empty");
+						}
+						return {
+							source: "AIRiQ" as const,
+							raw: restRaw,
+							apiVersion: "rest" as const,
+						};
+					}
+					const legacyRaw = raw as AiriqFlightSearchResponse;
+					if (!airiqRawHasFlights(legacyRaw, journeyType)) {
 						throw new Error("AIRiQ empty");
 					}
-					return { source: "AIRiQ" as const, raw: raw as AiriqFlightSearchResponse };
+					return {
+						source: "AIRiQ" as const,
+						raw: legacyRaw,
+						apiVersion: "legacy" as const,
+					};
 				}),
 			);
 		}
@@ -735,8 +817,9 @@ export async function POST(request: NextRequest) {
 					try {
 						const settled = await Promise.allSettled([tboP, airiqP, tjP]);
 						const tboResult = settled[0] as PromiseSettledResult<FlightSearchResponse>;
-						const airiqResult =
-							settled[1] as PromiseSettledResult<AiriqFlightSearchResponse | null>;
+						const airiqResult = settled[1] as PromiseSettledResult<
+							AiriqFlightSearchResponse | AiriqRestSearchResponse | null
+						>;
 						const tripjackResult = settled[2] as PromiseSettledResult<unknown>;
 
 						const full = processSettledIntoProviders(
@@ -894,7 +977,9 @@ export async function POST(request: NextRequest) {
 		const { tboFlights, airiqFlights, tripjackFlights } =
 			processSettledIntoProviders(
 				tboResult as PromiseSettledResult<FlightSearchResponse>,
-				airiqResult as PromiseSettledResult<AiriqFlightSearchResponse | null>,
+				airiqResult as PromiseSettledResult<
+					AiriqFlightSearchResponse | AiriqRestSearchResponse | null
+				>,
 				tripjackResult,
 				body,
 				tripjackPayload,

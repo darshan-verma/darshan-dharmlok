@@ -109,22 +109,46 @@ export async function PUT(req: NextRequest) {
 			return NextResponse.json({ error: "Not found" }, { status: 404 });
 		}
 
-		const { translations, translationStatus } = prepareTranslationsForSave(
+		const hasNestedTranslations =
+			body.translations &&
+			typeof body.translations === "object" &&
+			!Array.isArray(body.translations);
+		const translationBody = {
+			...body,
+			...(hasNestedTranslations || body.locale ? {} : { locale: "en" }),
+		};
+
+		const prepared = prepareTranslationsForSave(
 			"event",
-			body,
+			translationBody,
 			existing
 		);
+		const translations = prepared.translations;
+		let translationStatus = prepared.translationStatus;
 
-		const titleEn = getTranslation(
-			{ translations } as Record<string, unknown>,
-			"en",
-			"title"
-		);
+		const flatTitle =
+			typeof body.title === "string" ? body.title.trim() : "";
+		const titleEn =
+			getTranslation(
+				{ translations } as Record<string, unknown>,
+				"en",
+				"title"
+			) || flatTitle;
 		if (!titleEn || !fromDate || !toDate || !category || !type || !status) {
 			return NextResponse.json(
 				{ error: "Missing required fields" },
 				{ status: 400 }
 			);
+		}
+
+		const enSlice = (translations.en ?? {}) as Record<string, unknown>;
+		if (!enSlice.title && flatTitle) {
+			translations.en = { ...enSlice, title: flatTitle };
+			translationStatus = prepareTranslationsForSave(
+				"event",
+				{ translations },
+				existing
+			).translationStatus;
 		}
 
 		const { religiousCategories, category: legacyCategory } =

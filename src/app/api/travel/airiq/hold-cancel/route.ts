@@ -7,6 +7,11 @@ import type {
 	AiriqHoldCancelRequest,
 	AiriqHoldCancelResponse,
 } from "@/types/airiq";
+import { isAiriqRestEnabled } from "@/services/airiqRestAuth";
+import {
+	looksLikeAiriqRestBookingId,
+	releaseHoldRest,
+} from "@/lib/airiqRestClient";
 
 export async function POST(req: NextRequest) {
 	try {
@@ -23,15 +28,58 @@ export async function POST(req: NextRequest) {
 			);
 		}
 
-		const { airIqPNR, airlinePNR } = body as {
+		const { airIqPNR, airlinePNR, booking_id, apiVersion } = body as {
 			airIqPNR?: string;
 			airlinePNR?: string;
+			booking_id?: string;
+			apiVersion?: string;
 		};
 
 		const trimmedAirIqPNR =
 			typeof airIqPNR === "string" ? airIqPNR.trim() : "";
 		const trimmedAirlinePNR =
 			typeof airlinePNR === "string" ? airlinePNR.trim() : "";
+		const restBookingId =
+			(typeof booking_id === "string" && booking_id.trim()) ||
+			trimmedAirIqPNR;
+
+		// REST bookings store booking_id as airIqPNR; release via /flights/booking/release
+		if (
+			isAiriqRestEnabled() &&
+			(apiVersion === "rest" ||
+				Boolean(booking_id?.trim()) ||
+				looksLikeAiriqRestBookingId(restBookingId))
+		) {
+			if (!restBookingId) {
+				return brandedFlightJson(
+					{ error: "booking_id / airIqPNR is required" },
+					{ status: 400 },
+				);
+			}
+			const released = await releaseHoldRest({ booking_id: restBookingId });
+			const status = (released.status || "").toUpperCase();
+			const payload = {
+				cancelStatus:
+					status === "PNR_RELEASED" || status === "SUCCESS"
+						? "SUCCESS"
+						: status,
+				remarks: released.status,
+				status: {
+					ResultCode:
+						status === "PNR_RELEASED" || status === "SUCCESS"
+							? "1"
+							: "0",
+					Error: "",
+					SequenceID: released.booking_id,
+				},
+				_airiqRest: true,
+				booking: released,
+			};
+			if (status === "PNR_RELEASED" || status === "SUCCESS") {
+				return brandedFlightJson(payload, { status: 200 });
+			}
+			return brandedFlightJson(payload, { status: 202 });
+		}
 
 		if (!trimmedAirIqPNR) {
 			return brandedFlightJson(

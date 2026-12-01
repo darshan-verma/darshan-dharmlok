@@ -11,6 +11,15 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { getPostBookingSSR, addPostBookingSSR } from "@/lib/airiqClient";
 import type { AiriqAddPostBookingSSRRequest } from "@/types/airiq";
+import { isAiriqRestEnabled } from "@/services/airiqRestAuth";
+import {
+	getBookingAncillariesRest,
+	getBookingSeatMapRest,
+	confirmBookingAncillariesRest,
+	looksLikeAiriqRestBookingId,
+	AiriqRestApiError,
+} from "@/lib/airiqRestClient";
+import { normalizeAncillariesResponse, flattenSeatMap } from "@/lib/airiqRestNormalize";
 
 const agentInfo = () => {
 	const agentId = process.env.AIRIQ_AGENT_ID;
@@ -33,6 +42,55 @@ export async function GET(req: NextRequest) {
 		const { searchParams } = new URL(req.url);
 		const airIqPNR = searchParams.get("airIqPNR") || searchParams.get("airiqPNR");
 		const airlinePNR = searchParams.get("airlinePNR");
+		const bookingId =
+			searchParams.get("booking_id") || airIqPNR || undefined;
+
+		if (
+			isAiriqRestEnabled() &&
+			bookingId &&
+			looksLikeAiriqRestBookingId(bookingId)
+		) {
+			const [ancRaw, seatRaw] = await Promise.all([
+				getBookingAncillariesRest({ booking_id: bookingId }),
+				getBookingSeatMapRest({ booking_id: bookingId }).catch(() => null),
+			]);
+			const anc = normalizeAncillariesResponse(ancRaw);
+			const seats = seatRaw ? flattenSeatMap(seatRaw) : [];
+			return brandedFlightJson({
+				trackId: bookingId,
+				_airiqRest: true,
+				ssrDetails: {
+					Meals: anc.meals.map((m) => ({
+						Id: m.code,
+						Description: m.label || m.code,
+						Amount: String(m.price ?? 0),
+						journey_index: m.journey_index,
+						segment_index: m.segment_index,
+					})),
+					Baggages: anc.baggage.map((b) => ({
+						Id: b.code,
+						Description: b.label || b.code,
+						Amount: String(b.price ?? 0),
+						journey_index: b.journey_index,
+					})),
+					OtherSSR: anc.other.map((o) => ({
+						Id: o.code,
+						Description: o.label || o.code,
+						Amount: String(o.price ?? 0),
+						journey_index: o.journey_index,
+						segment_index: o.segment_index,
+					})),
+					Seats: seats.map((s) => ({
+						Id: s.code,
+						Description: s.desc || s.code,
+						Amount: String(s.amount ?? 0),
+						Available: s.available !== false,
+						journey_index: s.journey_index,
+						segment_index: s.segment_index,
+					})),
+				},
+			});
+		}
 
 		if (!airIqPNR || !airlinePNR) {
 			return brandedFlightJson(
@@ -66,7 +124,12 @@ export async function GET(req: NextRequest) {
 	} catch (error) {
 		console.error("AIRiQ Ancillary GET Error:", error);
 		const message = error instanceof Error ? error.message : "Unknown error";
-		return brandedFlightJson({ error: message }, { status: 500 });
+		const traceId =
+			error instanceof AiriqRestApiError ? error.traceId : undefined;
+		return brandedFlightJson(
+			{ error: message, traceId },
+			{ status: error instanceof AiriqRestApiError ? error.status || 500 : 500 },
+		);
 	}
 }
 
@@ -94,10 +157,13 @@ export async function POST(req: NextRequest) {
 			ancillaryTrackId,
 			selections = {},
 			totalAmount = "0",
+			booking_id,
+			restPassengers,
 		} = body as {
 			airIqPNR?: string;
 			airlinePNR?: string;
 			ancillaryTrackId?: string;
+			booking_id?: string;
 			selections?: {
 				baggages?: Array<{ paxRefId: string; baggId: string }>;
 				meals?: Array<{ paxRefId: string; segmentNo: string; mealId: string }>;
@@ -105,7 +171,56 @@ export async function POST(req: NextRequest) {
 				otherSSR?: Array<{ otherSSRId: string; paxRefId: string }>;
 			};
 			totalAmount?: string;
+			restPassengers?: Array<{
+				passenger_index: number;
+				ancillaries?: {
+					seat?: Array<{
+						code: string;
+						label?: string;
+						journey_index: number;
+						segment_index: number;
+					}>;
+					baggage?: Array<{
+						code: string;
+						label?: string;
+						journey_index: number;
+					}>;
+					meal?: Array<{
+						code: string;
+						label?: string;
+						journey_index: number;
+						segment_index: number;
+					}>;
+					other?: Array<{
+						code: string;
+						label?: string;
+						journey_index: number;
+						segment_index?: number;
+					}>;
+				};
+			}>;
 		};
+
+		const restBookingId = (booking_id || airIqPNR || "").trim();
+		if (
+			isAiriqRestEnabled() &&
+			restBookingId &&
+			looksLikeAiriqRestBookingId(restBookingId) &&
+			Array.isArray(restPassengers) &&
+			restPassengers.length > 0
+		) {
+			const agreed = Number(totalAmount) || 0;
+			const confirmed = await confirmBookingAncillariesRest({
+				booking_id: restBookingId,
+				agreed_total: agreed,
+				passengers: restPassengers,
+			});
+			return brandedFlightJson({
+				success: true,
+				_airiqRest: true,
+				confirmation: confirmed,
+			});
+		}
 
 		if (!airIqPNR || !airlinePNR || !ancillaryTrackId) {
 			return brandedFlightJson(
