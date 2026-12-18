@@ -40,7 +40,7 @@ import {
 	stayCoverageLabel,
 } from "@/lib/formatTravelPrice";
 import { useSearchSession } from "@/hooks/useSearchSession";
-import { parseStarRating } from "@/lib/hotelGuestUtils";
+import { resolveHotelStarRating } from "@/lib/hotelGuestUtils";
 import {
 	buildRoomsWithAges,
 	flattenSupplements,
@@ -134,6 +134,8 @@ function HotelDetailsContent() {
 		Chain?: string;
 		PropertyType?: string;
 		HotelRating?: string | number;
+		/** TBO property class field (alias of HotelRating when normalized) */
+		StarRating?: string | number;
 		// Location
 		CityName?: string;
 		CountryName?: string;
@@ -493,7 +495,14 @@ function HotelDetailsContent() {
 					if (Array.isArray(hotelDetails) && hotelDetails.length > 0) {
 						hotelDetails = hotelDetails[0];
 					}
-					setHotelDetails(hotelDetails);
+					// TBO returns StarRating for property class; keep HotelRating in sync for UI.
+					const starClass =
+						hotelDetails?.HotelRating ?? hotelDetails?.StarRating;
+					setHotelDetails({
+						...hotelDetails,
+						HotelRating: starClass,
+						StarRating: hotelDetails?.StarRating ?? starClass,
+					});
 				} else {
 					setError("Hotel details not found");
 				}
@@ -982,7 +991,7 @@ function HotelDetailsContent() {
 	const images = parseImages(hotelDetails?.Images);
 	const facilities = parseFacilities(hotelDetails?.HotelFacilities);
 	const attractions = parseAttractions(hotelDetails?.Attractions);
-	const starRating = parseStarRating(hotelDetails?.HotelRating);
+	const starRating = resolveHotelStarRating(hotelDetails);
 
 	// Load more images when user scrolls or clicks
 	const loadMoreImages = () => {
@@ -1168,13 +1177,18 @@ function HotelDetailsContent() {
 
 										<div className="flex items-center gap-4 mb-4 flex-wrap">
 											{starRating && (
-												<div className="flex items-center gap-1">
-													{Array.from({ length: starRating }).map((_, i) => (
-														<Star
-															key={i}
-															className="w-5 h-5 fill-yellow-400 text-yellow-400"
-														/>
-													))}
+												<div className="flex items-center gap-2">
+													<span className="text-sm font-medium text-slate-600">
+														{starRating} Star
+													</span>
+													<div className="flex items-center gap-1" aria-hidden>
+														{Array.from({ length: starRating }).map((_, i) => (
+															<Star
+																key={i}
+																className="w-5 h-5 fill-amber-400 text-amber-400"
+															/>
+														))}
+													</div>
 												</div>
 											)}
 											<div className="flex items-center gap-1 text-gray-600">

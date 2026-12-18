@@ -9,6 +9,7 @@ const COLLECTIONS = [
 	"Blog",
 	"PoojaCategory",
 	"Event",
+	"BalVidhya",
 ] as const;
 
 type StatusKey = "none" | "partial" | "complete";

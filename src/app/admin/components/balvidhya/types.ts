@@ -1,7 +1,9 @@
 import type { ReligiousCategory } from "@/lib/religious-categories";
+import type { LocaleTranslations, TranslationStatus } from "@/lib/content-lang";
 
 export type BalvidhyaData = {
 	_id: string;
+	id?: string;
 	name: string;
 	description: string;
 	type: string;
@@ -13,6 +15,8 @@ export type BalvidhyaData = {
 	videoUrl?: string;
 	bookFile?: string;
 	videoFile?: string;
+	translations?: LocaleTranslations;
+	translationStatus?: TranslationStatus;
 	dateAdded?: string;
 	updatedAt?: string;
 };

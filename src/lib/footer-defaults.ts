@@ -1,3 +1,5 @@
+import { DHARMLOK_TRAVEL_URL } from "@/lib/dharmlokTravel";
+
 export type FooterLink = { label: string; href: string };
 
 export type FooterSettingsPayload = {
@@ -37,7 +39,7 @@ export const FOOTER_DEFAULTS: FooterSettingsPayload = {
 		{ label: "Pooja Services", href: "/book-pooja" },
 		{ label: "Spiritual Guides", href: "/kathavachak" },
 		{ label: "Temples & Dharamshalas", href: "/temple" },
-		{ label: "Dharmlok Travels", href: "/travel-portal" },
+		{ label: "Dharmlok Travels", href: DHARMLOK_TRAVEL_URL },
 		{ label: "E-Shop", href: "/e-shop" },
 	],
 	recentPosts: [

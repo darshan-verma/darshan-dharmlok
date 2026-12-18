@@ -32,10 +32,6 @@ export default function CommunityPage() {
 				setLoading(true);
 				setError(null);
 				const res = await fetch("/api/posts?feed=community");
-				if (res.status === 401) {
-					setPosts([]);
-					return;
-				}
 				if (!res.ok) throw new Error("Failed to fetch posts");
 				const data = await res.json();
 				setPosts(Array.isArray(data) ? data : []);
@@ -62,40 +58,51 @@ export default function CommunityPage() {
 			/>
 
 			{/* Nav strip: same style for all links */}
-			{session?.user && (
-				<section className="border-b border-gray-200/80 bg-white/80 backdrop-blur-sm sticky top-[5rem] z-30">
-					<div className="container mx-auto px-4 py-3 max-w-2xl">
-						<nav className="flex items-center justify-center gap-1 p-1 rounded-xl bg-gray-100/80" aria-label="Community navigation">
-							{navItems.map(({ href, label, icon: Icon }) => {
-								const isActive =
-									href === "/community/chat"
-										? pathname.startsWith(href)
-										: pathname === href;
-								return (
-									<Link
-										key={href}
-										href={href}
-										className={cn(
-											"flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors",
-											isActive
-												? "bg-white text-orange-600 shadow-sm"
-												: "text-gray-600 hover:text-orange-600 hover:bg-white/60"
-										)}
-									>
-										<Icon className="h-4 w-4 shrink-0" />
-										{label}
-									</Link>
-								);
-							})}
-						</nav>
-					</div>
-				</section>
-			)}
+			<section className="border-b border-gray-200/80 bg-white/80 backdrop-blur-sm sticky top-[5rem] z-30">
+				<div className="container mx-auto px-4 py-3 max-w-2xl">
+					<nav className="flex items-center justify-center gap-1 p-1 rounded-xl bg-gray-100/80" aria-label="Community navigation">
+						{navItems.map(({ href, label, icon: Icon }) => {
+							const isActive =
+								href === "/community/chat"
+									? pathname.startsWith(href)
+									: pathname === href;
+							const requiresAuth = href !== "/community";
+							const targetHref =
+								requiresAuth && !session?.user
+									? `/auth/signin?callbackUrl=${encodeURIComponent(href)}`
+									: href;
+							return (
+								<Link
+									key={href}
+									href={targetHref}
+									className={cn(
+										"flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors",
+										isActive
+											? "bg-white text-orange-600 shadow-sm"
+											: "text-gray-600 hover:text-orange-600 hover:bg-white/60"
+									)}
+								>
+									<Icon className="h-4 w-4 shrink-0" />
+									{label}
+								</Link>
+							);
+						})}
+					</nav>
+				</div>
+			</section>
 
 			<div className="container mx-auto px-4 py-8 max-w-2xl">
 				{!session?.user && (
 					<div className="rounded-2xl border border-orange-500/20 bg-white/90 backdrop-blur-sm p-6 text-center text-gray-600 mb-8 shadow-sm animate-in fade-in">
-						<p className="text-sm">Sign in to view and create posts.</p>
+						<p className="text-sm mb-3">
+							Browse freely. Sign in to like, comment, or create posts.
+						</p>
+						<Link
+							href={`/auth/signin?callbackUrl=${encodeURIComponent("/community")}`}
+							className="inline-flex items-center gap-2 rounded-full bg-orange-500 px-5 py-2.5 text-sm font-medium text-white hover:bg-orange-600 transition-colors"
+						>
+							Sign in
+						</Link>
 					</div>
 				)}
 
@@ -117,15 +124,17 @@ export default function CommunityPage() {
 						</div>
 						<p className="text-gray-600 font-medium mb-1">No posts yet</p>
 						<p className="text-gray-500 text-sm mb-6">Be the first to create one!</p>
-						{session?.user && (
-							<Link
-								href="/community/create"
-								className="inline-flex items-center gap-2 rounded-full bg-orange-500 px-5 py-2.5 text-sm font-medium text-white hover:bg-orange-600 transition-colors"
-							>
-								<PenLine className="h-4 w-4" />
-								Create post
-							</Link>
-						)}
+						<Link
+							href={
+								session?.user
+									? "/community/create"
+									: `/auth/signin?callbackUrl=${encodeURIComponent("/community/create")}`
+							}
+							className="inline-flex items-center gap-2 rounded-full bg-orange-500 px-5 py-2.5 text-sm font-medium text-white hover:bg-orange-600 transition-colors"
+						>
+							<PenLine className="h-4 w-4" />
+							{session?.user ? "Create post" : "Sign in to create"}
+						</Link>
 					</div>
 				) : (
 					<div className="space-y-6">

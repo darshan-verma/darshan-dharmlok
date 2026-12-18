@@ -6,12 +6,23 @@ import {
 	BalVidhyaType,
 	BalVidhyaCategory,
 	BalVidhyaStatus,
+	Prisma,
 } from "@prisma/client";
 import {
 	applyReligiousCategoryFilter,
 	mapWithReligiousCategories,
 	normalizeReligiousCategories,
 } from "@/lib/religious-categories";
+import {
+	finalizeTranslations,
+	getTranslation,
+	parseLangParam,
+	type ContentLang,
+	type LocaleTranslations,
+} from "@/lib/content-lang";
+import { TRANSLATABLE_FIELDS } from "@/lib/localize-document";
+
+const BALVIDHYA_FIELDS = TRANSLATABLE_FIELDS.balVidhya;
 
 const getImpressions = (item: BalVidhya): number => {
 	if ("impressions" in item && typeof item.impressions === "number") {
@@ -21,11 +32,18 @@ const getImpressions = (item: BalVidhya): number => {
 };
 
 // Helper to map Prisma BalVidhya to frontend expected structure
-const mapBalVidhyaForFrontend = (item: BalVidhya) => {
+const mapBalVidhyaForFrontend = (
+	item: BalVidhya,
+	locale: ContentLang = "en"
+) => {
 	const withReligious = mapWithReligiousCategories({
 		category: item.category,
 		religiousCategories: item.religiousCategories,
 	});
+	const doc = item as BalVidhya & {
+		translations?: unknown;
+		translationStatus?: string;
+	};
 	return {
 		...item,
 		religiousCategories: withReligious.religiousCategories,
@@ -35,14 +53,17 @@ const mapBalVidhyaForFrontend = (item: BalVidhya) => {
 			item.trendingStatus === BalVidhyaTrendingStatus.HighlyTrending ||
 			item.trendingStatus === BalVidhyaTrendingStatus.Featured,
 		dateAdded: item.createdAt, // Frontend uses dateAdded
-		// Ensure all fields expected by frontend are present
-		name: item.name,
-		description: item.description ?? "",
+		// Localized fields with fallback to root
+		name: getTranslation(doc, locale, "name") || item.name,
+		description:
+			getTranslation(doc, locale, "description") || item.description || "",
 		type: item.type,
 		category: item.category ?? BalVidhyaCategory.Other,
 		status: item.status,
 		thumbnailUrl: item.thumbnailUrl ?? "",
 		impressions: getImpressions(item),
+		translations: doc.translations ?? {},
+		translationStatus: doc.translationStatus ?? "none",
 		createdAt: item.createdAt,
 		updatedAt: item.updatedAt,
 	};
@@ -51,26 +72,61 @@ const mapBalVidhyaForFrontend = (item: BalVidhya) => {
 // GET: Get all BalVidhya items with pagination
 export async function GET(req: NextRequest) {
 	const { searchParams } = new URL(req.url);
-	const page = parseInt(searchParams.get("page") || "1");
-	const limit = parseInt(searchParams.get("limit") || "12");
+	const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
+	const limit = Math.min(
+		100,
+		Math.max(1, parseInt(searchParams.get("limit") || "12", 10) || 12)
+	);
 	const religiousCategory = searchParams.get("religiousCategory");
 	const search = searchParams.get("search")?.trim();
+	const type = searchParams.get("type")?.trim();
+	const category = searchParams.get("category")?.trim();
+	const status = searchParams.get("status")?.trim();
+	const trending = searchParams.get("trending")?.trim();
+	const lang = parseLangParam(searchParams.get("lang")) ?? "en";
 	const skip = (page - 1) * limit;
 
 	try {
-		const where = applyReligiousCategoryFilter(
-			{
-				...(search
-					? {
-							OR: [
-								{ name: { contains: search, mode: "insensitive" as const } },
-								{ description: { contains: search, mode: "insensitive" as const } },
-							],
-						}
-					: {}),
-			},
-			religiousCategory
-		);
+		const whereBase: Record<string, unknown> = {};
+
+		if (search) {
+			whereBase.OR = [
+				{ name: { contains: search, mode: "insensitive" as const } },
+				{ description: { contains: search, mode: "insensitive" as const } },
+			];
+		}
+
+		if (type && Object.values(BalVidhyaType).includes(type as BalVidhyaType)) {
+			whereBase.type = type as BalVidhyaType;
+		}
+
+		if (
+			category &&
+			Object.values(BalVidhyaCategory).includes(category as BalVidhyaCategory)
+		) {
+			whereBase.category = category as BalVidhyaCategory;
+		}
+
+		if (
+			status &&
+			Object.values(BalVidhyaStatus).includes(status as BalVidhyaStatus)
+		) {
+			whereBase.status = status as BalVidhyaStatus;
+		}
+
+		if (trending === "trending") {
+			whereBase.trendingStatus = {
+				in: [
+					BalVidhyaTrendingStatus.Trending,
+					BalVidhyaTrendingStatus.HighlyTrending,
+					BalVidhyaTrendingStatus.Featured,
+				],
+			};
+		} else if (trending === "notTrending") {
+			whereBase.trendingStatus = BalVidhyaTrendingStatus.NotTrending;
+		}
+
+		const where = applyReligiousCategoryFilter(whereBase, religiousCategory);
 		const items = await prisma.balVidhya.findMany({
 			where,
 			skip,
@@ -80,9 +136,11 @@ export async function GET(req: NextRequest) {
 			},
 		});
 		const totalItems = await prisma.balVidhya.count({ where });
-		const totalPages = Math.ceil(totalItems / limit);
+		const totalPages = Math.max(1, Math.ceil(totalItems / limit));
 
-		const mappedItems = items.map(mapBalVidhyaForFrontend);
+		const mappedItems = items.map((item) =>
+			mapBalVidhyaForFrontend(item, lang)
+		);
 
 		return NextResponse.json({
 			content: mappedItems,
@@ -91,6 +149,7 @@ export async function GET(req: NextRequest) {
 				totalPages,
 				currentPage: page,
 				limit: limit,
+				pageSize: mappedItems.length,
 			},
 		});
 	} catch (error) {
@@ -128,9 +187,43 @@ export async function POST(req: NextRequest) {
 			body.religiousCategories
 		);
 
+		const locale =
+			parseLangParam(
+				typeof body.locale === "string" ? body.locale : null
+			) ?? "en";
+		const incomingTranslations = (body.translations ?? {}) as LocaleTranslations;
+		const { translations, translationStatus } = finalizeTranslations(
+			{
+				en: {
+					...(incomingTranslations.en ?? {}),
+					...(locale === "en"
+						? {
+								name: body.name,
+								description: body.description ?? "",
+							}
+						: {}),
+				},
+				hi:
+					locale === "hi"
+						? {
+								...(incomingTranslations.hi ?? {}),
+								name: body.name,
+								description: body.description ?? "",
+							}
+						: incomingTranslations.hi ?? null,
+			},
+			BALVIDHYA_FIELDS
+		);
+		const englishName =
+			(translations.en?.name as string | undefined)?.trim() ||
+			(body.name as string);
+		const englishDescription =
+			(translations.en?.description as string | undefined) ??
+			(body.description as string | undefined);
+
 		const newItemData = {
-			name: body.name as string,
-			description: body.description as string | undefined,
+			name: englishName,
+			description: englishDescription,
 			type: body.type as BalVidhyaType,
 			category: body.category as BalVidhyaCategory | undefined,
 			religiousCategories,
@@ -140,6 +233,8 @@ export async function POST(req: NextRequest) {
 			videoUrl: body.videoUrl as string | undefined,
 			bookFile: body.bookFile as string | undefined,
 			videoFile: body.videoFile as string | undefined,
+			translations: translations as Prisma.InputJsonValue,
+			translationStatus,
 			approved: true,
 		};
 
@@ -170,7 +265,9 @@ export async function POST(req: NextRequest) {
 			data: newItemData,
 		});
 
-		return NextResponse.json(mapBalVidhyaForFrontend(newItem), { status: 201 });
+		return NextResponse.json(mapBalVidhyaForFrontend(newItem, locale), {
+			status: 201,
+		});
 	} catch (error: unknown) {
 		console.error("Error creating BalVidhya item:", error);
 

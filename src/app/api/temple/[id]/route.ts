@@ -46,6 +46,13 @@ export async function GET(
 	}
 }
 
+const TEMPLE_MEDIA_KEYS = new Set([
+	"imageFile",
+	"videoFile",
+	"bannerImage",
+	"coverImage",
+]);
+
 export async function PUT(
 	req: NextRequest,
 	context: { params: Promise<{ id: string }> }
@@ -60,6 +67,66 @@ export async function PUT(
 				data: { status: body.status },
 			});
 			return NextResponse.json(updated);
+		}
+
+		const stringify = (v: unknown) =>
+			v == null ? "[]" : typeof v === "string" ? v : JSON.stringify(v);
+
+		// Persist gallery/banner/cover/video without requiring a full temple edit form.
+		const bodyKeys = Object.keys(body);
+		if (
+			bodyKeys.length > 0 &&
+			bodyKeys.every((key) => TEMPLE_MEDIA_KEYS.has(key))
+		) {
+			const existingMedia = await prisma.temple.findUnique({ where: { id } });
+			if (!existingMedia) {
+				return NextResponse.json({ error: "Not found" }, { status: 404 });
+			}
+
+			const mediaData: {
+				imageFile?: string;
+				videoFile?: string;
+				bannerImage?: string | null;
+				coverImage?: string | null;
+			} = {};
+			if (body.imageFile !== undefined) {
+				mediaData.imageFile = stringify(body.imageFile);
+			}
+			if (body.videoFile !== undefined) {
+				mediaData.videoFile = stringify(body.videoFile);
+			}
+			if (body.bannerImage !== undefined) {
+				mediaData.bannerImage = body.bannerImage || null;
+			}
+			if (body.coverImage !== undefined) {
+				mediaData.coverImage = body.coverImage || null;
+			}
+
+			await prisma.temple.update({
+				where: { id },
+				data: mediaData,
+			});
+
+			const temple = await rawFindById("Temple", id);
+			if (!temple) {
+				return NextResponse.json({ error: "Not found" }, { status: 404 });
+			}
+			const templeFaq = await prisma.templeFaq.findMany({
+				where: { templeId: id },
+			});
+			const locale = parseLangParam(body.locale as string) ?? "en";
+			return NextResponse.json(
+				formatTempleResponse(
+					flattenTempleWithFaqs(
+						{
+							...temple,
+							templeFaq: templeFaq as unknown as Record<string, unknown>[],
+						},
+						locale
+					),
+					locale
+				)
+			);
 		}
 
 		const existing = await prisma.temple.findUnique({ where: { id } });
@@ -83,9 +150,6 @@ export async function PUT(
 				{ status: 400 }
 			);
 		}
-
-		const stringify = (v: unknown) =>
-			v == null ? "[]" : typeof v === "string" ? v : JSON.stringify(v);
 
 		await prisma.templeFaq.deleteMany({ where: { templeId: id } });
 

@@ -18,11 +18,27 @@ import {
 	resolveReligiousCategories,
 	type ReligiousCategory,
 } from "@/lib/religious-categories";
+import LocaleTabs from "@/components/admin/LocaleTabs";
+import { finalizeTranslationsPayload } from "@/lib/admin-locale-sync";
+import type { ContentLang, LocaleTranslations } from "@/lib/content-lang";
 import { categoryOptions, typeOptions, statusOptions } from "./types";
 
 const balvidhyaTypes = typeOptions;
 const balvidhyaStatuses = statusOptions;
 const balvidhyaCategories = categoryOptions;
+
+function readLocaleField(
+	translations: LocaleTranslations | undefined,
+	locale: ContentLang,
+	field: "name" | "description",
+	fallback = ""
+): string {
+	const slice = translations?.[locale];
+	if (slice && typeof slice === "object" && slice[field] != null) {
+		return String(slice[field]);
+	}
+	return fallback;
+}
 
 // Define the shape of data the form will submit
 export interface BalvidhyaSubmitData {
@@ -37,6 +53,8 @@ export interface BalvidhyaSubmitData {
 	videoUrl?: string | null;
 	bookFile?: string | null;
 	videoFile?: string | null;
+	locale?: ContentLang;
+	translations?: LocaleTranslations;
 }
 
 // Use a more specific type for initialData
@@ -48,6 +66,7 @@ type BalvidhyaFormInitialData = Partial<
 	createdAt?: string | Date;
 	updatedAt?: string | Date;
 	trendingStatus?: string;
+	translations?: LocaleTranslations;
 };
 
 interface BalvidhyaFormProps {
@@ -82,6 +101,27 @@ export default function BalvidhyaForm({
 			? initialData.category
 			: undefined,
 	});
+
+	const [contentLocale, setContentLocale] = useState<ContentLang>("en");
+	const [enName, setEnName] = useState(
+		() =>
+			readLocaleField(initialData.translations, "en", "name", initialData.name || "")
+	);
+	const [hiName, setHiName] = useState(
+		() => readLocaleField(initialData.translations, "hi", "name", "")
+	);
+	const [enDescription, setEnDescription] = useState(
+		() =>
+			readLocaleField(
+				initialData.translations,
+				"en",
+				"description",
+				initialData.description || ""
+			)
+	);
+	const [hiDescription, setHiDescription] = useState(
+		() => readLocaleField(initialData.translations, "hi", "description", "")
+	);
 
 	const [balvidhyaData, setBalvidhyaData] = useState(() => ({
 		name: initialData.name || "",
@@ -154,19 +194,24 @@ export default function BalvidhyaForm({
 		initialData.videoFile,
 	]);
 
+	const activeName = contentLocale === "en" ? enName : hiName;
+	const activeDescription =
+		contentLocale === "en" ? enDescription : hiDescription;
+
 	const validateForm = (data: typeof balvidhyaData) => {
 		const errors: Record<string, string> = {};
-		if (!data.name?.trim()) errors.name = "Content name is required";
-		else if (data.name.length < 3)
+		// English is the canonical locale required for listing
+		if (!enName.trim()) errors.name = "English content name is required";
+		else if (enName.trim().length < 3)
 			errors.name = "Name must be at least 3 characters";
-		else if (data.name.length > 100)
+		else if (enName.length > 100)
 			errors.name = "Name must be less than 100 characters";
 
-		if (!data.description?.trim())
-			errors.description = "Description is required";
-		else if (data.description.length < 10)
+		if (!enDescription.trim())
+			errors.description = "English description is required";
+		else if (enDescription.trim().length < 10)
 			errors.description = "Description must be at least 10 characters";
-		else if (data.description.length > 500)
+		else if (enDescription.length > 500)
 			errors.description = "Description must be less than 500 characters";
 
 		if (!data.type) errors.type = "Content type is required";
@@ -236,23 +281,39 @@ export default function BalvidhyaForm({
 
 		if (Object.keys(errors).length > 0) return;
 		try {
-			// Prepare data for submission according to BalvidhyaSubmitData
+			const record = {
+				name: activeName,
+				description: activeDescription,
+				translations: {
+					en: { name: enName, description: enDescription },
+					hi:
+						hiName.trim() || hiDescription.trim()
+							? { name: hiName, description: hiDescription }
+							: null,
+				},
+			};
+			const translations = finalizeTranslationsPayload(
+				record,
+				"balVidhya",
+				contentLocale
+			);
 			const dataToSubmit: BalvidhyaSubmitData = {
-				name: balvidhyaData.name,
-				description: balvidhyaData.description,
+				name: activeName,
+				description: activeDescription,
 				type: balvidhyaData.type,
 				status: balvidhyaData.status,
 				category: balvidhyaData.category,
 				religiousCategories: balvidhyaData.religiousCategories || [],
 				trending: !!balvidhyaData.trending,
-				thumbnailUrl: balvidhyaData.thumbnailUrl || null, // Ensure null if empty
+				thumbnailUrl: balvidhyaData.thumbnailUrl || null,
 				videoUrl: balvidhyaData.videoUrl || null,
 				bookFile: balvidhyaData.bookFile || null,
 				videoFile: balvidhyaData.videoFile || null,
+				locale: contentLocale,
+				translations,
 			};
 			await onSubmit(dataToSubmit);
 		} catch {
-			// Optionally, set a general form error here if the submission fails at a higher level
 			setFormErrors((prev) => ({
 				...prev,
 				_submit: "Failed to save content. Please try again.",
@@ -270,13 +331,34 @@ export default function BalvidhyaForm({
 
 	return (
 		<div className="grid gap-4 py-4">
+			<LocaleTabs
+				activeLocale={contentLocale}
+				onLocaleChange={setContentLocale}
+				translationStatus={
+					hiName.trim() || hiDescription.trim()
+						? enName.trim() && enDescription.trim()
+							? "complete"
+							: "partial"
+						: "none"
+				}
+			/>
 			<div className="space-y-2">
-				<Label htmlFor="name">Content Name *</Label>
+				<Label htmlFor="name">
+					Content Name * ({contentLocale === "en" ? "English" : "हिंदी"})
+				</Label>
 				<Input
 					id="name"
-					value={balvidhyaData.name}
-					onChange={(e) => handleInputChange("name", e.target.value)}
-					placeholder="Enter content name"
+					value={activeName}
+					onChange={(e) =>
+						contentLocale === "en"
+							? setEnName(e.target.value)
+							: setHiName(e.target.value)
+					}
+					placeholder={
+						contentLocale === "en"
+							? "Enter content name in English"
+							: "सामग्री का नाम हिंदी में दर्ज करें"
+					}
 					className={formErrors.name ? "border-red-500" : ""}
 				/>
 				{formErrors.name && (
@@ -284,12 +366,22 @@ export default function BalvidhyaForm({
 				)}
 			</div>
 			<div className="space-y-2">
-				<Label htmlFor="description">Description *</Label>
+				<Label htmlFor="description">
+					Description * ({contentLocale === "en" ? "English" : "हिंदी"})
+				</Label>
 				<Textarea
 					id="description"
-					value={balvidhyaData.description}
-					onChange={(e) => handleInputChange("description", e.target.value)}
-					placeholder="Enter detailed description of the content"
+					value={activeDescription}
+					onChange={(e) =>
+						contentLocale === "en"
+							? setEnDescription(e.target.value)
+							: setHiDescription(e.target.value)
+					}
+					placeholder={
+						contentLocale === "en"
+							? "Enter detailed description of the content"
+							: "सामग्री का विस्तृत विवरण दर्ज करें"
+					}
 					rows={4}
 					className={formErrors.description ? "border-red-500" : ""}
 				/>
@@ -297,7 +389,7 @@ export default function BalvidhyaForm({
 					<p className="text-sm text-red-500">{formErrors.description}</p>
 				)}
 				<p className="text-xs text-gray-500">
-					{balvidhyaData.description.length}/500 characters
+					{activeDescription.length}/500 characters
 				</p>
 			</div>
 			<div className="grid grid-cols-1 md:grid-cols-2 gap-4">

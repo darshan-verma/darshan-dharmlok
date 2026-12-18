@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import Globe from "@/components/ui/globe";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
+import { DHARMLOK_TRAVEL_URL } from "@/lib/dharmlokTravel";
 
 export default function Featured_05() {
   return (
@@ -14,7 +15,7 @@ export default function Featured_05() {
             Explore Sacred Destinations with <span className="text-orange-500">Dharmlok Travels</span>{" "}
             <span className="text-gray-600 block mt-2 text-lg font-normal">Plan your spiritual journey to holy places across India. Book flights, hotels, and pilgrimage packages with ease.</span>
           </h1>
-          <Link href="/travel-portal">
+          <Link href={DHARMLOK_TRAVEL_URL}>
             <Button className="mt-6 inline-flex items-center gap-2 rounded-full bg-orange-500 px-5 py-2 text-sm font-semibold text-white transition hover:bg-orange-600">
               Explore Dharmlok Travels <ArrowRight className="h-4 w-4" />
             </Button>

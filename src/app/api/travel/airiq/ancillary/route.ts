@@ -173,6 +173,8 @@ export async function POST(req: NextRequest) {
 			totalAmount?: string;
 			restPassengers?: Array<{
 				passenger_index: number;
+				first_name: string;
+				last_name: string;
 				ancillaries?: {
 					seat?: Array<{
 						code: string;

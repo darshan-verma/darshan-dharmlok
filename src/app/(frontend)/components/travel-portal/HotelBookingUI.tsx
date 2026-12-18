@@ -79,8 +79,6 @@ export default function HotelBookingUI() {
 		searchParams.set("priceMin", String(priceRange.min));
 		searchParams.set("priceMax", String(priceRange.max));
 		searchParams.set("withPets", String(travellingWithPets));
-		searchParams.set("tboOnly", "1");
-		searchParams.set("uat", "1");
 
 		// Add room configurations
 		rooms.forEach((room, index) => {

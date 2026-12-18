@@ -1,10 +1,13 @@
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
+import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import type { CommentType, PostUser } from "@/types/community";
+
+const signInHref = `/auth/signin?callbackUrl=${encodeURIComponent("/community")}`;
 
 interface CommentListProps {
 	postId: string;
@@ -53,7 +56,7 @@ export function CommentList({ postId }: CommentListProps) {
 
 	return (
 		<div className="space-y-4">
-			{session?.user && (
+			{session?.user ? (
 				<form onSubmit={handleSubmit} className="flex gap-2">
 					<input
 						type="text"
@@ -71,6 +74,16 @@ export function CommentList({ postId }: CommentListProps) {
 						Post
 					</Button>
 				</form>
+			) : (
+				<p className="text-sm text-gray-600">
+					<Link
+						href={signInHref}
+						className="font-medium text-orange-600 hover:text-orange-700 underline-offset-2 hover:underline"
+					>
+						Sign in
+					</Link>{" "}
+					to add a comment.
+				</p>
 			)}
 			{loading ? (
 				<p className="text-sm text-gray-500">Loading comments...</p>

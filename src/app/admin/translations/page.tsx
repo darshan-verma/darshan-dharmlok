@@ -24,6 +24,7 @@ const ADMIN_LINKS: Record<string, { list: string; editPrefix?: string }> = {
 	Blog: { list: "/admin/blogs" },
 	PoojaCategory: { list: "/admin/pooja-category" },
 	Event: { list: "/admin/events" },
+	BalVidhya: { list: "/admin/balvidhya", editPrefix: "/admin/balvidhya/" },
 	"User (panditji)": { list: "/admin/panditji", editPrefix: "/admin/panditji/" },
 };
 

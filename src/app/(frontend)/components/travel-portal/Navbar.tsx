@@ -12,9 +12,11 @@ export default function Navbar() {
 	const menuItems = [
 		{
 			name: t("travel.flightSearch"),
-			href: "/travel-portal",
+			href: "/travel-portal/flight-search",
 			icon: Plane,
-			match: (path: string) => path === "/travel-portal",
+			match: (path: string) =>
+				path === "/travel-portal/flight-search" ||
+				path.includes("/flight-search"),
 		},
 		{
 			name: t("travel.destinations"),

@@ -10,7 +10,8 @@ export type LocalizableModel =
 	| "poojaCategory"
 	| "panditji"
 	| "kathavachak"
-	| "dharmguru";
+	| "dharmguru"
+	| "balVidhya";
 
 /** Shared profile fields for panditji / kathavachak / dharmguru (User model). */
 const USER_PROFILE_FIELDS = ["name", "bio", "description", "category"];
@@ -60,6 +61,7 @@ export const TRANSLATABLE_FIELDS: Record<LocalizableModel, string[]> = {
 	panditji: [...USER_PROFILE_FIELDS],
 	kathavachak: [...USER_PROFILE_FIELDS],
 	dharmguru: [...USER_PROFILE_FIELDS],
+	balVidhya: ["name", "description"],
 };
 
 const MODEL_ALIASES: Record<string, LocalizableModel> = {
@@ -71,6 +73,7 @@ const MODEL_ALIASES: Record<string, LocalizableModel> = {
 	Event: "event",
 	PoojaCategory: "poojaCategory",
 	User: "panditji",
+	BalVidhya: "balVidhya",
 };
 
 export function getTranslatableFields(model: LocalizableModel): string[] {

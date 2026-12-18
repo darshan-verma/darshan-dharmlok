@@ -37,7 +37,7 @@ import {
 	HOTEL_CACHE_EXPIRY,
 } from "@/lib/searchCache";
 import { useSearchSession } from "@/hooks/useSearchSession";
-import { parseStarRating } from "@/lib/hotelGuestUtils";
+import { resolveHotelStarRating } from "@/lib/hotelGuestUtils";
 import {
 	buildRoomsWithAges,
 	hotelRoomPrice,
@@ -70,14 +70,45 @@ function minRoomPrice(hotel: HotelResult): number {
 	);
 }
 
+function normalizeMealToken(value: string | undefined | null): string {
+	return String(value || "")
+		.toLowerCase()
+		.replace(/[\s_-]+/g, "");
+}
+
+function roomMatchesMealFilters(
+	roomMealType: string | undefined,
+	selected: string[],
+): boolean {
+	const room = normalizeMealToken(roomMealType);
+	if (!room) return false;
+	return selected.some((sel) => {
+		const token = normalizeMealToken(sel);
+		if (!token) return false;
+		return room === token || room.includes(token) || token.includes(room);
+	});
+}
+
+type HotelDetailsLookup = Record<
+	string,
+	{
+		HotelName?: string;
+		CityName?: string;
+		CountryName?: string;
+		HotelRating?: string | number;
+		StarRating?: string | number;
+	}
+>;
+
 /** Same grouping, filter, and sort as the results useEffect — used for image prefetch ordering. */
 function computeFilteredHotelResults(
 	raw: HotelResult[],
 	filters: FilterState,
 	sortBy: string,
 	specificHotelCode: string | null,
+	detailsByCode: HotelDetailsLookup = {},
 ): HotelResult[] {
-	let results = raw.filter((hotel) => hotel.source !== "TRIPJACK");
+	let results = [...raw];
 	if (specificHotelCode) {
 		results = results.filter(
 			(hotel) => String(hotel.HotelCode) === specificHotelCode,
@@ -88,7 +119,10 @@ function computeFilteredHotelResults(
 	results.forEach((hotel) => {
 		const hotelCode = String(hotel.HotelCode);
 		if (!hotelMap.has(hotelCode)) {
-			hotelMap.set(hotelCode, hotel);
+			hotelMap.set(hotelCode, {
+				...hotel,
+				Rooms: [...(hotel.Rooms || [])],
+			});
 		} else {
 			const existing = hotelMap.get(hotelCode)!;
 			existing.Rooms = [...existing.Rooms, ...hotel.Rooms];
@@ -96,10 +130,12 @@ function computeFilteredHotelResults(
 	});
 
 	let grouped = Array.from(hotelMap.values());
+	const query = filters.searchQuery?.trim().toLowerCase() || "";
 
 	grouped = grouped.filter((hotel) => {
 		const hotelPrice = minRoomPrice(hotel);
 		if (
+			!Number.isFinite(hotelPrice) ||
 			hotelPrice < filters.priceRange[0] ||
 			(filters.priceRange[1] < PRICE_SLIDER_MAX &&
 				hotelPrice > filters.priceRange[1])
@@ -112,9 +148,32 @@ function computeFilteredHotelResults(
 		}
 		if (filters.mealTypes.length > 0) {
 			const hasMealType = hotel.Rooms.some((room) =>
-				filters.mealTypes.includes(room.MealType),
+				roomMatchesMealFilters(room.MealType, filters.mealTypes),
 			);
 			if (!hasMealType) return false;
+		}
+		if (filters.starRatings.length > 0) {
+			const details = detailsByCode[String(hotel.HotelCode)];
+			const rating = resolveHotelStarRating(details, hotel);
+			if (rating == null || !filters.starRatings.includes(rating)) {
+				return false;
+			}
+		}
+		if (query) {
+			const details = detailsByCode[String(hotel.HotelCode)];
+			const haystack = [
+				hotel.HotelName,
+				hotel.CityName,
+				hotel.CountryName,
+				details?.HotelName,
+				details?.CityName,
+				details?.CountryName,
+				hotel.HotelCode,
+			]
+				.filter(Boolean)
+				.join(" ")
+				.toLowerCase();
+			if (!haystack.includes(query)) return false;
 		}
 		return true;
 	});
@@ -171,6 +230,7 @@ type HotelHydrationSnapshot = {
 			CityName?: string;
 			CountryName?: string;
 			HotelRating?: string | number;
+			StarRating?: string | number;
 			Images?: string | string[];
 		}
 	>;
@@ -207,6 +267,7 @@ function HotelSearchContent() {
 				CityName?: string;
 				CountryName?: string;
 				HotelRating?: string | number;
+				StarRating?: string | number;
 				Images?: string | string[];
 			}
 		>
@@ -225,8 +286,8 @@ function HotelSearchContent() {
 	const restoreDisplayCountRef = useRef<number | null>(null);
 	const isRestoringSnapshotRef = useRef(false);
 
-	// Listing shows only hotels returned in the TBO Search response.
-	const isTboOnlyMode = true;
+	// Optional TBO-only listing via ?tboOnly=1 (default: TBO + TripJack).
+	const isTboOnlyMode = searchParams.get("tboOnly") === "1";
 	const {
 		isExpired,
 		isWarning,
@@ -274,6 +335,7 @@ function HotelSearchContent() {
 		starRatings: [],
 		mealTypes: [],
 		refundable: false,
+		searchQuery: "",
 	});
 
 	// Search parameters from URL
@@ -649,6 +711,7 @@ function HotelSearchContent() {
 					filters,
 					sortBy,
 					specificHotelCode,
+					hotelDetailsMap,
 				);
 				setSearchResults(syntheticResponse);
 				setFilteredResults(visibleList);
@@ -874,7 +937,9 @@ function HotelSearchContent() {
 									HotelName: d.name,
 									CityName: d.locale?.address?.city,
 									CountryName: d.locale?.address?.countryname,
+									// TripJack star_rating = official property class
 									HotelRating: d.star_rating,
+									StarRating: d.star_rating,
 									Images: images,
 								},
 							};
@@ -897,10 +962,17 @@ function HotelSearchContent() {
 							if (Array.isArray(hotelDetails) && hotelDetails.length > 0) {
 								hotelDetails = hotelDetails[0];
 							}
+							// TBO HotelDetails uses StarRating for property class; normalize HotelRating too.
+							const starClass =
+								hotelDetails?.HotelRating ?? hotelDetails?.StarRating;
 							return {
 								success: true,
 								hotelCode: String(hotelCode),
-								details: hotelDetails,
+								details: {
+									...hotelDetails,
+									HotelRating: starClass,
+									StarRating: hotelDetails?.StarRating ?? starClass,
+								},
 							};
 						}
 						throw new Error(result.error || "No hotel details in response");
@@ -1187,7 +1259,13 @@ function HotelSearchContent() {
 			if (uiSnapshot && uiSnapshot.cacheKey === cacheKey) {
 				isRestoringSnapshotRef.current = true;
 				setSortBy(uiSnapshot.sortBy);
-				setFilters(uiSnapshot.filters);
+				setFilters({
+					priceRange: uiSnapshot.filters.priceRange ?? [0, PRICE_SLIDER_MAX],
+					starRatings: uiSnapshot.filters.starRatings ?? [],
+					mealTypes: uiSnapshot.filters.mealTypes ?? [],
+					refundable: Boolean(uiSnapshot.filters.refundable),
+					searchQuery: uiSnapshot.filters.searchQuery ?? "",
+				});
 				setSpecificHotelCode(uiSnapshot.specificHotelCode);
 				setDisplayCount(Math.max(INITIAL_HOTEL_DISPLAY, uiSnapshot.displayCount));
 				restoreDisplayCountRef.current = Math.max(
@@ -1289,9 +1367,10 @@ function HotelSearchContent() {
 				filters,
 				sortBy,
 				specificHotelCode,
+				hotelDetailsMap,
 			),
 		);
-	}, [searchResults, filters, sortBy, specificHotelCode]);
+	}, [searchResults, filters, sortBy, specificHotelCode, hotelDetailsMap]);
 
 	// Keep in-memory image cache aligned with persisted / hydrated map
 	useEffect(() => {
@@ -1842,9 +1921,10 @@ function HotelSearchContent() {
 											? `Hotel ${hotel.HotelCode} (Loading...)`
 											: `Hotel ${hotel.HotelCode}`;
 
-								const starRating =
-									parseStarRating(hotelDetails?.HotelRating) ??
-									parseStarRating(hotel.StarRating);
+								const starRating = resolveHotelStarRating(
+									hotelDetails,
+									hotel,
+								);
 
 								const location = hotelDetails
 									? `${hotelDetails.CityName || hotel.CityName || ""}, ${hotelDetails.CountryName || hotel.CountryName || ""}`.trim()

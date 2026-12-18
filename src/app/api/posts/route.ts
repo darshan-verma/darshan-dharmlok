@@ -22,7 +22,7 @@ const postInclude = {
 /**
  * GET /api/posts
  * Query: feed=community | feed=own
- * - feed=community: all posts when authenticated; empty list when not (no auth required for this call).
+ * - feed=community: all posts (public read; no auth required)
  * - feed=own: current user's posts (auth required, userId from session)
  * Legacy: userId + userType (no feed param) still supported for own posts
  */
@@ -34,9 +34,6 @@ export async function GET(request: Request) {
 	const session = await getServerSession(authOptions);
 
 	if (feed === "community") {
-		if (!session?.user?.id) {
-			return NextResponse.json([]);
-		}
 		try {
 			const posts = await prisma.post.findMany({
 				where: {},

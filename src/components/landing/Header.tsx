@@ -25,6 +25,7 @@ import {
 	getProfileSettingsRoute,
 	isRegularUser,
 } from "@/app/dashboard/components/user-role";
+import { DHARMLOK_TRAVEL_URL } from "@/lib/dharmlokTravel";
 
 interface UserProfileSummary {
 	phone?: string;
@@ -170,7 +171,7 @@ export default function Header() {
 				],
 				viewAllLink: { name: t("nav.viewAll"), href: "/services" },
 			},
-			{ name: t("nav.dharmlokTravels"), href: "/travel-portal" },
+			{ name: t("nav.dharmlokTravels"), href: DHARMLOK_TRAVEL_URL },
 			{ name: t("nav.shop"), href: "/e-shop" },
 			{ name: t("nav.community"), href: "/community" },
 			{ name: t("nav.knowMore"), href: "/know-more" },

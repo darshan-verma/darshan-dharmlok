@@ -1,3 +1,5 @@
+import { DHARMLOK_TRAVEL_URL } from "@/lib/dharmlokTravel";
+
 export interface SearchablePage {
 	title: string;
 	description: string;
@@ -203,7 +205,7 @@ export const searchablePages: SearchablePage[] = [
 	{
 		title: "Dharmlok Travels",
 		description: "Plan your spiritual journeys with flights and hotels",
-		href: "/travel-portal",
+		href: DHARMLOK_TRAVEL_URL,
 		category: "Travel",
 		keywords: ["travel", "journey", "trip", "pilgrimage", "tour"],
 	},

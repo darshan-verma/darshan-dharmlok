@@ -7,6 +7,8 @@ interface PaginationProps {
 	totalPages: number;
 	totalItems: number;
 	itemsPerPage: number;
+	/** Actual rows on the current page (avoids "Showing 12" when only 10 rendered). */
+	pageItemCount?: number;
 	onPageChange: (page: number) => void;
 }
 
@@ -15,12 +17,21 @@ export default function Pagination({
 	totalPages,
 	totalItems,
 	itemsPerPage,
+	pageItemCount,
 	onPageChange,
 }: PaginationProps) {
+	const showing =
+		typeof pageItemCount === "number"
+			? pageItemCount
+			: Math.min(
+					itemsPerPage,
+					Math.max(0, totalItems - (currentPage - 1) * itemsPerPage)
+				);
+
 	return (
 		<div className="flex items-center justify-between mt-4">
 			<p className="text-sm text-gray-500">
-				Showing {itemsPerPage} of {totalItems} items
+				Showing {showing} of {totalItems} items
 			</p>
 			<div className="flex items-center gap-4">
 				<p className="text-sm text-gray-500">

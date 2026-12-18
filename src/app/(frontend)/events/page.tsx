@@ -20,6 +20,61 @@ import { ReligiousCategoryFilter } from "@/components/shared/ReligiousCategoryFi
 
 const PAGE_SIZE = 24;
 
+function stripPlainText(value?: string): string {
+	if (!value) return "";
+	const trimmed = value.trim();
+	if (!trimmed) return "";
+	// BlockNote JSON
+	if (trimmed.startsWith("[")) {
+		try {
+			const blocks = JSON.parse(trimmed) as Array<{
+				content?: Array<{ text?: string }>;
+			}>;
+			if (Array.isArray(blocks)) {
+				return blocks
+					.map((block) =>
+						(block.content || []).map((c) => c.text || "").join("")
+					)
+					.filter(Boolean)
+					.join(" ")
+					.trim();
+			}
+		} catch {
+			/* fall through */
+		}
+	}
+	return trimmed.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function formatEventDateLabel(
+	fromDate?: string,
+	toDate?: string,
+	fromTime?: string,
+	toTime?: string
+): string | undefined {
+	const formatDay = (value?: string) => {
+		if (!value) return "";
+		const d = new Date(value);
+		if (Number.isNaN(d.getTime())) return value;
+		return d.toLocaleDateString("en-IN", {
+			day: "numeric",
+			month: "short",
+			year: "numeric",
+		});
+	};
+
+	const from = formatDay(fromDate);
+	const to = formatDay(toDate);
+	if (!from && !to) return undefined;
+
+	let label = from && to && from !== to ? `${from} – ${to}` : from || to;
+	const timeBits = [fromTime, toTime].filter(Boolean);
+	if (timeBits.length > 0) {
+		label = `${label} · ${timeBits.join(" – ")}`;
+	}
+	return label;
+}
+
 interface Event {
 	id: string;
 	title: string;
@@ -288,27 +343,48 @@ export default function EventsPage() {
 					) : events.length > 0 ? (
 						<>
 							<div className="grid gap-6 justify-items-center grid-cols-[repeat(auto-fill,minmax(320px,1fr))]">
-								{events.map((event) => (
-									<ProfileCard
-										key={event.id}
-										variant="event"
-										name={event.title}
-										description={
-											event.description || "Join us for this spiritual event."
-										}
-										price={event.price}
-										image={event.bannerImage}
-										isVerified={event.status === "Active"}
-										category={event.category}
-										type={event.type}
-										isBooking={bookingEventId === event.id}
-										onBook={() => {
-											setBookingEventId(event.id);
-											router.push(`/events/${event.id}`);
-										}}
-										enableAnimations
-									/>
-								))}
+								{events.map((event) => {
+									const venue =
+										event.place ||
+										event.address ||
+										event.location ||
+										undefined;
+									const dateLabel = formatEventDateLabel(
+										event.fromDate,
+										event.toDate,
+										event.fromTime,
+										event.toTime
+									);
+									const description =
+										stripPlainText(event.description) ||
+										"Join us for this spiritual event.";
+									return (
+										<ProfileCard
+											key={event.id}
+											variant="event"
+											name={event.title}
+											description={description}
+											price={event.price}
+											image={
+												event.bannerImage ||
+												(event.relatedImages && event.relatedImages.length > 0
+													? event.relatedImages[0]
+													: undefined)
+											}
+											isVerified={event.status === "Active"}
+											category={event.category}
+											type={event.type}
+											dateLabel={dateLabel}
+											venue={venue}
+											isBooking={bookingEventId === event.id}
+											onBook={() => {
+												setBookingEventId(event.id);
+												router.push(`/events/${event.id}`);
+											}}
+											enableAnimations
+										/>
+									);
+								})}
 							</div>
 
 							{loadingMore && (

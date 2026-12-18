@@ -871,12 +871,6 @@ export function TripjackHotelDetailsUI({
 							)}
 						</div>
 
-						{/* Provider badge */}
-						<div className="flex-shrink-0">
-							<span className="text-xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 px-3 py-1.5 rounded-lg">
-								TripJack
-							</span>
-						</div>
 					</div>
 
 					{/* Contact & timing grid */}

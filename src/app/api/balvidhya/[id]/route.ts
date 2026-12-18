@@ -6,11 +6,22 @@ import {
 	BalVidhyaType,
 	BalVidhyaCategory,
 	BalVidhyaStatus,
+	Prisma,
 } from "@prisma/client";
 import {
 	mapWithReligiousCategories,
 	normalizeReligiousCategories,
 } from "@/lib/religious-categories";
+import {
+	finalizeTranslations,
+	getTranslation,
+	parseLangParam,
+	type ContentLang,
+	type LocaleTranslations,
+} from "@/lib/content-lang";
+import { TRANSLATABLE_FIELDS } from "@/lib/localize-document";
+
+const BALVIDHYA_FIELDS = TRANSLATABLE_FIELDS.balVidhya;
 
 const getImpressions = (item: BalVidhya): number => {
 	if ("impressions" in item && typeof item.impressions === "number") {
@@ -20,11 +31,18 @@ const getImpressions = (item: BalVidhya): number => {
 };
 
 // Helper to map Prisma BalVidhya to frontend expected structure
-const mapBalVidhyaForFrontend = (item: BalVidhya) => {
+const mapBalVidhyaForFrontend = (
+	item: BalVidhya,
+	locale: ContentLang = "en"
+) => {
 	const withReligious = mapWithReligiousCategories({
 		category: item.category,
 		religiousCategories: item.religiousCategories,
 	});
+	const doc = item as BalVidhya & {
+		translations?: unknown;
+		translationStatus?: string;
+	};
 	return {
 		...item,
 		religiousCategories: withReligious.religiousCategories,
@@ -34,13 +52,16 @@ const mapBalVidhyaForFrontend = (item: BalVidhya) => {
 			item.trendingStatus === BalVidhyaTrendingStatus.HighlyTrending ||
 			item.trendingStatus === BalVidhyaTrendingStatus.Featured,
 		dateAdded: item.createdAt, // Frontend uses dateAdded
-		name: item.name,
-		description: item.description ?? "",
+		name: getTranslation(doc, locale, "name") || item.name,
+		description:
+			getTranslation(doc, locale, "description") || item.description || "",
 		type: item.type,
 		category: item.category ?? BalVidhyaCategory.Other,
 		status: item.status,
 		thumbnailUrl: item.thumbnailUrl ?? "",
 		impressions: getImpressions(item),
+		translations: doc.translations ?? {},
+		translationStatus: doc.translationStatus ?? "none",
 		createdAt: item.createdAt,
 		updatedAt: item.updatedAt,
 	};
@@ -52,6 +73,7 @@ export async function GET(req: NextRequest) {
 		const url = new URL(req.url);
 		const pathnameParts = url.pathname.split("/");
 		const id = pathnameParts[pathnameParts.length - 1];
+		const locale = parseLangParam(url.searchParams.get("lang")) ?? "en";
 
 		if (!id || !/^[0-9a-fA-F]{24}$/.test(id)) {
 			return NextResponse.json({ error: "Invalid ID format" }, { status: 400 });
@@ -65,7 +87,7 @@ export async function GET(req: NextRequest) {
 			return NextResponse.json({ error: "Content not found" }, { status: 404 });
 		}
 
-		return NextResponse.json(mapBalVidhyaForFrontend(item));
+		return NextResponse.json(mapBalVidhyaForFrontend(item, locale));
 	} catch (error) {
 		console.error("Error fetching BalVidhya item:", error);
 		return NextResponse.json({ error: "Failed to fetch item." }, { status: 500 });
@@ -83,12 +105,13 @@ export async function PUT(req: NextRequest) {
 			return NextResponse.json({ error: "Invalid ID format" }, { status: 400 });
 		}
 		const body = await req.json();
-		const updateData: Partial<BalVidhya> = {};
+		const updateData: Record<string, unknown> = {};
+		const locale =
+			parseLangParam(
+				typeof body.locale === "string" ? body.locale : null
+			) ?? "en";
 
 		// Map fields from body to updateData, ensuring type safety and handling optionals
-		if (body.name !== undefined) updateData.name = body.name;
-		if (body.description !== undefined)
-			updateData.description = body.description;
 		if (body.type !== undefined) {
 			if (!Object.values(BalVidhyaType).includes(body.type)) {
 				return NextResponse.json(
@@ -142,13 +165,6 @@ export async function PUT(req: NextRequest) {
 			updateData.approved = body.approved;
 		}
 
-		if (Object.keys(updateData).length === 0) {
-			return NextResponse.json(
-				{ error: "No update data provided" },
-				{ status: 400 }
-			);
-		}
-
 		// Ensure item exists before update
 		const existingItem = await prisma.balVidhya.findUnique({
 			where: { id },
@@ -157,12 +173,69 @@ export async function PUT(req: NextRequest) {
 			return NextResponse.json({ error: "Content not found" }, { status: 404 });
 		}
 
+		if (
+			body.name !== undefined ||
+			body.description !== undefined ||
+			body.translations !== undefined ||
+			body.locale !== undefined
+		) {
+			const existingDoc = existingItem as BalVidhya & {
+				translations?: unknown;
+			};
+			const existingTranslations = (existingDoc.translations ??
+				{}) as LocaleTranslations;
+			const incomingTranslations = (body.translations ??
+				existingTranslations) as LocaleTranslations;
+			const nextName =
+				body.name !== undefined ? body.name : existingItem.name;
+			const nextDescription =
+				body.description !== undefined
+					? body.description
+					: existingItem.description ?? "";
+
+			const { translations, translationStatus } = finalizeTranslations(
+				{
+					en: {
+						...(incomingTranslations.en ?? {}),
+						...(locale === "en"
+							? { name: nextName, description: nextDescription }
+							: {}),
+					},
+					hi:
+						locale === "hi"
+							? {
+									...(incomingTranslations.hi ?? {}),
+									name: nextName,
+									description: nextDescription,
+								}
+							: incomingTranslations.hi ?? null,
+				},
+				BALVIDHYA_FIELDS
+			);
+
+			updateData.translations = translations as Prisma.InputJsonValue;
+			updateData.translationStatus = translationStatus;
+			updateData.name =
+				(translations.en?.name as string | undefined)?.trim() ||
+				existingItem.name;
+			updateData.description =
+				(translations.en?.description as string | undefined) ??
+				existingItem.description;
+		}
+
+		if (Object.keys(updateData).length === 0) {
+			return NextResponse.json(
+				{ error: "No update data provided" },
+				{ status: 400 }
+			);
+		}
+
 		const updatedItem = await prisma.balVidhya.update({
 			where: { id },
 			data: updateData,
 		});
 
-		return NextResponse.json(mapBalVidhyaForFrontend(updatedItem));
+		return NextResponse.json(mapBalVidhyaForFrontend(updatedItem, locale));
 	} catch (error) {
 		console.error("Error updating BalVidhya item:", error);
 		// @ts-expect-error: error may not be typed

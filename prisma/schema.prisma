@@ -145,8 +145,12 @@ model BalVidhya {
     status        BalVidhyaStatus       @default(Active)
     approved      Boolean
     religiousCategories String[] @default([])
+    translations      Json     @default("{}")
+    translationStatus String   @default("none")
     createdAt     DateTime              @default(now())
     updatedAt     DateTime              @updatedAt
+
+    @@index([translationStatus])
 }
 enum BalVidhyaType {
     video

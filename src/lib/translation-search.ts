@@ -21,6 +21,7 @@ const DEFAULT_SEARCH_FIELDS: Record<LocalizableModel, TranslationSearchField[]> 
 		panditji: ["name", "description"],
 		kathavachak: ["name", "description"],
 		dharmguru: ["name", "description"],
+		balVidhya: ["name", "description"],
 	};
 
 function escapeRegex(term: string): string {

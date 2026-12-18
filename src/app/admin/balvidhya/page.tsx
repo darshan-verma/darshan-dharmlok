@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "@/lib/toast";
 import {
@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import BalvidhyaTable, {
 	Balvidhya,
+	type BalvidhyaListFilters,
 } from "../components/balvidhya/BalvidhyaTable";
 import BalvidhyaForm, {
 	BalvidhyaSubmitData,
@@ -39,6 +40,15 @@ interface ApiErrorResponse {
 	message?: string;
 }
 
+const DEFAULT_FILTERS: BalvidhyaListFilters = {
+	search: "",
+	religiousFilter: "all",
+	typeFilter: "all",
+	categoryFilter: "all",
+	statusFilter: "all",
+	trendingFilter: "all",
+};
+
 export default function BalvidhyaPage() {
 	const router = useRouter();
 	const [pagination, handlePageChange, updatePagination] = usePagination(1, 12);
@@ -53,25 +63,68 @@ export default function BalvidhyaPage() {
 		id: string;
 		name: string;
 	} | null>(null);
+	const [filters, setFilters] = useState<BalvidhyaListFilters>(DEFAULT_FILTERS);
+	const [debouncedSearch, setDebouncedSearch] = useState("");
 
-	// Fetch balvidhya content on component mount
 	useEffect(() => {
-		const fetchBalvidhyas = async () => {
-			setLoading(true);
-			try {
-				const response = await fetch(
-					`/api/balvidhya?page=${pagination.currentPage}&limit=${pagination.itemsPerPage}`
-				);
+		const timer = window.setTimeout(() => {
+			setDebouncedSearch(filters.search.trim());
+		}, 300);
+		return () => window.clearTimeout(timer);
+	}, [filters.search]);
 
-				if (!response.ok) {
-					const errorData = await response.json().catch(() => ({})); // Try to parse error
-					throw new Error(errorData.error || `API error: ${response.status}`);
-				}
+	useEffect(() => {
+		if (pagination.currentPage !== 1) {
+			handlePageChange(1);
+		}
+		// Reset page when server-side search term changes
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [debouncedSearch]);
 
-				const data = await response.json();
+	const handleFiltersChange = useCallback(
+		(next: Partial<BalvidhyaListFilters>) => {
+			setFilters((prev) => ({ ...prev, ...next }));
+			// Reset to first page whenever filters change
+			if (pagination.currentPage !== 1) {
+				handlePageChange(1);
+			}
+		},
+		[handlePageChange, pagination.currentPage]
+	);
 
-				// Map the data to match Balvidhya structure
-				const mappedBalvidhyas = data.content.map((item: BalvidhyaData) => ({
+	const fetchBalvidhyas = useCallback(async () => {
+		setLoading(true);
+		try {
+			const params = new URLSearchParams({
+				page: String(pagination.currentPage),
+				limit: String(pagination.itemsPerPage),
+			});
+			if (debouncedSearch) params.set("search", debouncedSearch);
+			if (filters.religiousFilter !== "all") {
+				params.set("religiousCategory", filters.religiousFilter);
+			}
+			if (filters.typeFilter !== "all") params.set("type", filters.typeFilter);
+			if (filters.categoryFilter !== "all") {
+				params.set("category", filters.categoryFilter);
+			}
+			if (filters.statusFilter !== "all") {
+				params.set("status", filters.statusFilter);
+			}
+			if (filters.trendingFilter !== "all") {
+				params.set("trending", filters.trendingFilter);
+			}
+
+			const response = await fetch(`/api/balvidhya?${params.toString()}`);
+
+			if (!response.ok) {
+				const errorData = await response.json().catch(() => ({}));
+				throw new Error(errorData.error || `API error: ${response.status}`);
+			}
+
+			const data = await response.json();
+
+			const mappedBalvidhyas = (data.content as BalvidhyaData[]).map(
+				(item) => ({
 					id: item.id,
 					name: item.name || "",
 					description: item.description || "",
@@ -84,21 +137,32 @@ export default function BalvidhyaPage() {
 					dateAdded: item.dateAdded || item.createdAt || new Date(),
 					createdAt: item.createdAt,
 					updatedAt: item.updatedAt,
-				}));
+				})
+			);
 
-				setBalvidhyas(mappedBalvidhyas);
-				updatePagination(data.total, data.pagination.totalPages);
-			} catch {
-				toast.error("Failed to load Balvidhya content");
-			} finally {
-				setLoading(false);
-			}
-		};
-
-		fetchBalvidhyas();
+			setBalvidhyas(mappedBalvidhyas);
+			updatePagination(data.total, data.pagination.totalPages);
+		} catch {
+			toast.error("Failed to load Balvidhya content");
+		} finally {
+			setLoading(false);
+		}
+		// updatePagination is stable enough for this page; omit to avoid refetch loops
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [pagination.currentPage, pagination.itemsPerPage]);
-	// ...existing code...
+	}, [
+		pagination.currentPage,
+		pagination.itemsPerPage,
+		debouncedSearch,
+		filters.religiousFilter,
+		filters.typeFilter,
+		filters.categoryFilter,
+		filters.statusFilter,
+		filters.trendingFilter,
+	]);
+
+	useEffect(() => {
+		void fetchBalvidhyas();
+	}, [fetchBalvidhyas]);
 
 	const handleAddBalvidhya = () => {
 		setCurrentBalvidhya(null);
@@ -121,7 +185,6 @@ export default function BalvidhyaPage() {
 			`Deleting ${balvidhyaToDelete.name}...`
 		);
 		try {
-			// Call the API to delete the balvidhya content
 			const response = await fetch(`/api/balvidhya/${balvidhyaToDelete.id}`, {
 				method: "DELETE",
 			});
@@ -131,10 +194,9 @@ export default function BalvidhyaPage() {
 				throw new Error(errorData.error || `API error: ${response.status}`);
 			}
 
-			// Update local state
-			setBalvidhyas(balvidhyas.filter((b) => b.id !== balvidhyaToDelete.id));
 			toast.dismiss(loadingToastId);
 			toast.success(`${balvidhyaToDelete.name} has been deleted`);
+			void fetchBalvidhyas();
 		} catch {
 			toast.error("Failed to delete content");
 		} finally {
@@ -145,13 +207,11 @@ export default function BalvidhyaPage() {
 
 	const handleUpdateStatus = async (id: string, newStatus: string) => {
 		const originalBalvidhyas = [...balvidhyas];
-		// Optimistically update UI
 		setBalvidhyas(
 			balvidhyas.map((b) => (b.id === id ? { ...b, status: newStatus } : b))
 		);
 		const loadingToastId = toast.loading("Updating status...");
 		try {
-			// Call the API to update content status
 			const response = await fetch(`/api/balvidhya/${id}`, {
 				method: "PUT",
 				headers: { "Content-Type": "application/json" },
@@ -163,7 +223,6 @@ export default function BalvidhyaPage() {
 				throw new Error(errorData.error || `API error: ${response.status}`);
 			}
 			const updatedItem = await response.json();
-			// Update with data from server to ensure consistency
 			setBalvidhyas(
 				originalBalvidhyas.map((b) =>
 					b.id === id ? { ...b, ...updatedItem } : b
@@ -172,8 +231,7 @@ export default function BalvidhyaPage() {
 			toast.dismiss(loadingToastId);
 			toast.success("Status updated successfully");
 		} catch (error: unknown) {
-			// Catch specific error
-			setBalvidhyas(originalBalvidhyas); // Revert on error
+			setBalvidhyas(originalBalvidhyas);
 			toast.dismiss(loadingToastId);
 			if (error instanceof Error) {
 				toast.error(error.message || "Failed to update status");
@@ -185,7 +243,6 @@ export default function BalvidhyaPage() {
 
 	const handleToggleTrending = async (id: string, currentStatus: boolean) => {
 		const originalBalvidhyas = [...balvidhyas];
-		// Optimistically update UI
 		setBalvidhyas(
 			balvidhyas.map((b) =>
 				b.id === id ? { ...b, trending: !currentStatus } : b
@@ -193,7 +250,6 @@ export default function BalvidhyaPage() {
 		);
 		const loadingToastId = toast.loading("Updating trending status...");
 		try {
-			// Call the API to update trending status
 			const response = await fetch(`/api/balvidhya/${id}`, {
 				method: "PUT",
 				headers: { "Content-Type": "application/json" },
@@ -205,7 +261,6 @@ export default function BalvidhyaPage() {
 				throw new Error(errorData.error || `API error: ${response.status}`);
 			}
 			const updatedItem = await response.json();
-			// Update with data from server
 			setBalvidhyas(
 				originalBalvidhyas.map((b) =>
 					b.id === id ? { ...b, ...updatedItem } : b
@@ -216,8 +271,7 @@ export default function BalvidhyaPage() {
 				`Content ${currentStatus ? "removed from" : "marked as"} trending`
 			);
 		} catch (error: unknown) {
-			// Catch specific error
-			setBalvidhyas(originalBalvidhyas); // Revert on error
+			setBalvidhyas(originalBalvidhyas);
 			toast.dismiss(loadingToastId);
 			if (error instanceof Error) {
 				toast.error(error.message || "Failed to update trending status");
@@ -228,7 +282,6 @@ export default function BalvidhyaPage() {
 	};
 
 	const handleViewBalvidhya = (balvidhya: Balvidhya) => {
-		// Navigate to detail page instead of showing toast
 		router.push(`/admin/balvidhya/${balvidhya.id}`);
 	};
 
@@ -271,18 +324,6 @@ export default function BalvidhyaPage() {
 				);
 			}
 
-			const savedContent = await response.json();
-
-			if (currentBalvidhya?.id) {
-				setBalvidhyas(
-					balvidhyas.map((b) =>
-						b.id === currentBalvidhya.id ? savedContent : b
-					)
-				);
-			} else {
-				setBalvidhyas([savedContent, ...balvidhyas]);
-			}
-
 			toast.dismiss(loadingToastId);
 			toast.success(
 				currentBalvidhya?.id
@@ -292,6 +333,7 @@ export default function BalvidhyaPage() {
 
 			setIsFormOpen(false);
 			setCurrentBalvidhya(null);
+			void fetchBalvidhyas();
 		} catch (error: unknown) {
 			toast.dismiss(loadingToastId);
 			if (typeof error === "object" && error !== null && "details" in error) {
@@ -315,7 +357,7 @@ export default function BalvidhyaPage() {
 		}
 	};
 
-	if (loading) {
+	if (loading && balvidhyas.length === 0) {
 		return (
 			<div className="flex justify-center items-center h-screen">
 				<div className="animate-spin rounded-full h-32 w-32 border-b-2 border-gray-900"></div>
@@ -334,7 +376,9 @@ export default function BalvidhyaPage() {
 
 			<BalvidhyaTable
 				balvidhyas={balvidhyas}
-				setBalvidhyas={setBalvidhyas}
+				filters={filters}
+				onFiltersChange={handleFiltersChange}
+				totalMatching={pagination.totalItems}
 				onAddBalvidhya={handleAddBalvidhya}
 				onEditBalvidhya={handleEditBalvidhya}
 				onDeleteBalvidhya={handleDeleteBalvidhya}
@@ -348,6 +392,7 @@ export default function BalvidhyaPage() {
 				totalPages={pagination.totalPages}
 				totalItems={pagination.totalItems}
 				itemsPerPage={pagination.itemsPerPage}
+				pageItemCount={balvidhyas.length}
 				onPageChange={handlePageChange}
 			/>
 

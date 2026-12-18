@@ -8,6 +8,9 @@ import { toast } from "@/lib/toast";
 import { BalvidhyaDetailCard } from "@/app/admin/components/balvidhya/BalvidhyaDetailCard";
 import { BalvidhyaInfoCard } from "@/app/admin/components/balvidhya/BalvidhyaInfoCard";
 import { BalvidhyaData, Errors } from "@/app/admin/components/balvidhya/types";
+import { finalizeTranslationsPayload } from "@/lib/admin-locale-sync";
+import type { ContentLang } from "@/lib/content-lang";
+import { resolveReligiousCategories } from "@/lib/religious-categories";
 
 export default function BalvidhyaDetailPage() {
 	const params = useParams();
@@ -22,6 +25,22 @@ export default function BalvidhyaDetailPage() {
 	);
 	const [errors, setErrors] = useState<Errors>({});
 	const [isUploadingImage, setIsUploadingImage] = useState(false);
+	const [contentLocale, setContentLocale] = useState<ContentLang>("en");
+
+	const normalizeItem = (raw: Record<string, unknown>): BalvidhyaData => {
+		const id = String(raw.id || raw._id || "");
+		return {
+			...(raw as unknown as BalvidhyaData),
+			_id: id,
+			id,
+			religiousCategories: resolveReligiousCategories(
+				raw as {
+					religiousCategories?: string[];
+					category?: string;
+				}
+			),
+		};
+	};
 
 	const fetchBalvidhyaData = useCallback(async () => {
 		try {
@@ -34,12 +53,15 @@ export default function BalvidhyaDetailPage() {
 			const controller = new AbortController();
 			const timeoutId = setTimeout(() => controller.abort(), 10000);
 			try {
-				const response = await fetch(`/api/balvidhya/${balvidhyaId}`, {
-					signal: controller.signal,
-				});
+				const response = await fetch(
+					`/api/balvidhya/${balvidhyaId}?lang=${contentLocale}`,
+					{
+						signal: controller.signal,
+					}
+				);
 				clearTimeout(timeoutId);
 				if (!response.ok) throw new Error("Failed to fetch content");
-				const balvidhyaData = await response.json();
+				const balvidhyaData = normalizeItem(await response.json());
 				setBalvidhya(balvidhyaData);
 				setEditedBalvidhya({ ...balvidhyaData });
 				toast.dismiss(loadingToast);
@@ -55,6 +77,7 @@ export default function BalvidhyaDetailPage() {
 			);
 			router.push("/admin/balvidhya");
 		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [balvidhyaId, router]);
 
 	useEffect(() => {
@@ -94,17 +117,29 @@ export default function BalvidhyaDetailPage() {
 		setIsSaving(true);
 		const loadingToast = toast.loading("Saving changes...");
 		try {
+			const translations = finalizeTranslationsPayload(
+				{
+					name: editedBalvidhya.name,
+					description: editedBalvidhya.description,
+					translations: editedBalvidhya.translations,
+				},
+				"balVidhya",
+				contentLocale
+			);
 			const dataToSave = {
 				name: editedBalvidhya.name,
 				description: editedBalvidhya.description,
 				type: editedBalvidhya.type,
 				category: editedBalvidhya.category,
+				religiousCategories: editedBalvidhya.religiousCategories,
 				status: editedBalvidhya.status,
 				trending: !!editedBalvidhya.trending,
 				thumbnailUrl: editedBalvidhya.thumbnailUrl || null,
 				videoUrl: editedBalvidhya.videoUrl ?? null,
 				bookFile: editedBalvidhya.bookFile ?? null,
 				videoFile: editedBalvidhya.videoFile ?? null,
+				locale: contentLocale,
+				translations,
 			};
 			const response = await fetch(`/api/balvidhya/${balvidhyaId}`, {
 				method: "PUT",
@@ -112,7 +147,7 @@ export default function BalvidhyaDetailPage() {
 				body: JSON.stringify(dataToSave),
 			});
 			if (!response.ok) throw new Error("Failed to update content");
-			const updatedBalvidhya = await response.json();
+			const updatedBalvidhya = normalizeItem(await response.json());
 			setBalvidhya(updatedBalvidhya);
 			setEditedBalvidhya(updatedBalvidhya);
 			setIsEditing(false);
@@ -159,6 +194,8 @@ export default function BalvidhyaDetailPage() {
 						isSaving={isSaving}
 						errors={errors}
 						onSave={handleSaveChanges}
+						contentLocale={contentLocale}
+						onContentLocaleChange={setContentLocale}
 					/>
 				</div>
 			</div>

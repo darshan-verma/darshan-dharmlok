@@ -73,3 +73,6 @@ eslint-config-nextjs-base
 
 # next live backup (local build snapshots; do not commit)
 .next-live-backup/
+
+# build-and-swap staging / rollback dirs (.next-build, .next-prev, ...)
+/.next-*/

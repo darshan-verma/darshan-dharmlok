@@ -149,7 +149,6 @@ const nextConfig: NextConfig = {
 				: []),
 		],
 	},
-	// ... any other existing configurations
 };
 
 export default nextConfig;

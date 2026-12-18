@@ -83,9 +83,17 @@ export function PostComposer() {
 		);
 	}
 	if (status !== "authenticated") {
+		const signInHref = `/auth/signin?callbackUrl=${encodeURIComponent("/community/create")}`;
 		return (
-			<div className="rounded-2xl border border-orange-500/20 bg-orange-50/50 p-8 text-center text-gray-600">
-				Sign in to create a post.
+			<div className="rounded-2xl border border-orange-500/20 bg-orange-50/50 p-8 text-center text-gray-600 space-y-4">
+				<p>Sign in to create a post.</p>
+				<button
+					type="button"
+					onClick={() => router.push(signInHref)}
+					className="inline-flex items-center rounded-full bg-orange-500 px-5 py-2.5 text-sm font-medium text-white hover:bg-orange-600 transition-colors"
+				>
+					Sign in
+				</button>
 			</div>
 		);
 	}

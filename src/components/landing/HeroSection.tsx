@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { LiquidButton } from "@/components/ui/liquid-glass-button";
 import Image from "next/image";
 import Link from "next/link";
+import { DHARMLOK_TRAVEL_URL } from "@/lib/dharmlokTravel";
 
 export interface HeroSlideData {
   id: string;
@@ -241,7 +242,7 @@ export default function HeroSection({ slides: slidesProp }: HeroSectionProps) {
                     style={{ fontFamily: "var(--font-jost), sans-serif" }}
                     asChild
                   >
-                    <Link href="/travel-portal">Book Travel</Link>
+                    <Link href={DHARMLOK_TRAVEL_URL}>Book Travel</Link>
                   </LiquidButton>
                 </div>
               </div>

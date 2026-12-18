@@ -11,10 +11,12 @@ import {
 	type BalVidhyaItem,
 } from "./components/BalVidhyaViewer";
 import { SimpleSearchFilterBar } from "@/components/shared/SimpleSearchFilterBar";
+import { useLanguage } from "@/components/providers/LanguageProvider";
 
 const PAGE_SIZE = 24;
 
 export default function BalVidhyaPage() {
+	const { locale } = useLanguage();
 	const [items, setItems] = useState<BalVidhyaItem[]>([]);
 	const [loading, setLoading] = useState(true);
 	const [loadingMore, setLoadingMore] = useState(false);
@@ -77,6 +79,7 @@ export default function BalVidhyaPage() {
 				page: String(nextPage),
 				limit: String(PAGE_SIZE),
 				status: "Active",
+				lang: locale,
 			});
 			if (selectedReligiousCategory !== "all") {
 				params.set("religiousCategory", selectedReligiousCategory);
@@ -115,7 +118,7 @@ export default function BalVidhyaPage() {
 			}
 			isFetchingRef.current = false;
 		}
-	}, [selectedReligiousCategory, debouncedSearchQuery]);
+	}, [selectedReligiousCategory, debouncedSearchQuery, locale]);
 
 	useEffect(() => {
 		setItems([]);

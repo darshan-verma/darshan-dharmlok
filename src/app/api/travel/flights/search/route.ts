@@ -644,13 +644,16 @@ export async function POST(request: NextRequest) {
 			}
 		}
 
+		// Temporary: set AIRIQ_FLIGHT_SEARCH_ENABLED=1 to re-enable AirIQ in site search.
+		const airiqFlightSearchEnabled =
+			process.env.AIRIQ_FLIGHT_SEARCH_ENABLED === "1";
 		const useAiriqRest = isAiriqRestEnabled();
 		let airiqParams: ReturnType<typeof convertTboToAiriqParams> | null = null;
 		let airiqRestParams: ReturnType<typeof convertTboToAiriqRestParams> | null =
 			null;
 		try {
-			if (journeyType === "4") {
-				// Advance search: skip AirIQ
+			if (!airiqFlightSearchEnabled || journeyType === "4") {
+				// Temporarily disabled, or advance search: skip AirIQ
 				airiqParams = null;
 				airiqRestParams = null;
 			} else if (useAiriqRest) {

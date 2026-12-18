@@ -1,7 +1,16 @@
 "use client";
 
 import { motion, useReducedMotion } from "framer-motion";
-import { Check, Loader2, Users, UserCheck, IndianRupee, Tag } from "lucide-react";
+import {
+  Check,
+  Loader2,
+  Users,
+  UserCheck,
+  IndianRupee,
+  Tag,
+  CalendarDays,
+  MapPin,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 
@@ -20,7 +29,7 @@ interface ProfileCardProps {
   onFollow?: () => void;
   isFollowing?: boolean;
   /** When "pooja-service", shows price and Book button instead of followers/following and Follow */
-  /** When "event", shows category, type, price and Book button */
+  /** When "event", uses the temple card layout with date/venue/category metadata */
   /** When "dharamshala", uses the same card style and shows "View Details" */
   /** When "temple", uses the same card style and shows "View Details" */
   /** When "ebook", uses the same card style and shows "Read book" */
@@ -32,6 +41,10 @@ interface ProfileCardProps {
   isBooking?: boolean;
   category?: string;
   type?: string;
+  /** Event date label (e.g. "12 Mar 2026" or a range) */
+  dateLabel?: string;
+  /** Event venue / place */
+  venue?: string;
   hideStats?: boolean;
 }
 
@@ -59,6 +72,8 @@ export function ProfileCard({
   isBooking = false,
   category,
   type,
+  dateLabel,
+  venue,
   hideStats = false,
 }: ProfileCardProps) {
   const shouldReduceMotion = useReducedMotion();
@@ -70,6 +85,7 @@ export function ProfileCard({
   const isEbook = variant === "ebook";
   const isBlog = variant === "blog";
   const isEshop = variant === "e-shop";
+  const usesTempleLayout = isTemple || isEvent;
   const displayImage =
     (isPooja || isEvent || isDharamshala || isTemple || isEbook || isBlog || isEshop) && !image
       ? DEFAULT_POOJA_IMAGE
@@ -290,6 +306,166 @@ export function ProfileCard({
       },
     },
   };
+
+  if (usesTempleLayout) {
+    return (
+      <motion.div
+        data-slot="profile-card"
+        initial="rest"
+        whileHover="hover"
+        variants={containerVariants}
+        onClick={() => {
+          if (!isBooking) onBook();
+        }}
+        className={cn(
+          "relative w-80 rounded-3xl border border-border/20 bg-white dark:bg-card text-card-foreground overflow-hidden shadow-xl shadow-black/5 cursor-pointer group flex flex-col",
+          "dark:shadow-black/20",
+          className
+        )}
+      >
+        {/* Top Image (no text overlay) */}
+        <div className="relative h-52 w-full overflow-hidden shrink-0 bg-muted">
+          <motion.img
+            src={cardImageSrc}
+            alt={name}
+            className="w-full h-full object-cover"
+            variants={imageVariants}
+            transition={{ type: "spring", stiffness: 300, damping: 30 }}
+            onError={() => {
+              if (cardImageSrc !== FALLBACK_CARD_IMAGE) {
+                setCardImageSrc(FALLBACK_CARD_IMAGE);
+              }
+            }}
+          />
+        </div>
+
+        {/* Bottom Text Content */}
+        <motion.div
+          variants={contentVariants}
+          initial="hidden"
+          animate="visible"
+          className="flex flex-1 flex-col justify-between p-4 gap-3"
+        >
+          <div className="space-y-1.5">
+            <motion.div variants={itemVariants} className="flex items-start gap-1.5">
+              <h2 className="min-w-0 flex-1 text-sm font-semibold leading-snug text-gray-900 dark:text-foreground break-words">
+                {name}
+              </h2>
+              {isVerified && (
+                <motion.div
+                  variants={itemVariants}
+                  className="flex shrink-0 items-center justify-center w-4 h-4 mt-0.5 rounded-full bg-green-600 text-white"
+                  whileHover={{
+                    scale: 1.1,
+                    rotate: 5,
+                    transition: { type: "spring", stiffness: 400, damping: 20 },
+                  }}
+                >
+                  <Check className="w-2.5 h-2.5" />
+                </motion.div>
+              )}
+            </motion.div>
+
+            {description && (
+              <motion.p
+                variants={itemVariants}
+                className="text-xs leading-relaxed text-muted-foreground line-clamp-2"
+              >
+                {description}
+              </motion.p>
+            )}
+
+            {isEvent && (category || type) && (
+              <motion.div
+                variants={itemVariants}
+                className="flex items-center gap-1.5 flex-wrap pt-0.5"
+              >
+                {category && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-medium">
+                    <Tag className="w-2.5 h-2.5" />
+                    {category}
+                  </span>
+                )}
+                {type && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-secondary/10 text-secondary-foreground text-[10px] font-medium">
+                    {type}
+                  </span>
+                )}
+              </motion.div>
+            )}
+          </div>
+
+          <div className="space-y-3">
+            {!hideStats && isTemple && (
+              <motion.div variants={itemVariants} className="flex items-center gap-2 text-xs text-muted-foreground">
+                <Users className="w-3.5 h-3.5" />
+                <span className="font-semibold text-gray-900 dark:text-foreground">
+                  {followers ?? 0}
+                </span>
+                <span>{followersLabel || "Impressions"}</span>
+              </motion.div>
+            )}
+
+            {!hideStats && isEvent && (
+              <motion.div variants={itemVariants} className="space-y-1.5 text-xs text-muted-foreground">
+                {dateLabel && (
+                  <div className="flex items-center gap-2">
+                    <CalendarDays className="w-3.5 h-3.5 shrink-0" />
+                    <span className="font-semibold text-gray-900 dark:text-foreground line-clamp-1">
+                      {dateLabel}
+                    </span>
+                  </div>
+                )}
+                {venue && (
+                  <div className="flex items-center gap-2">
+                    <MapPin className="w-3.5 h-3.5 shrink-0" />
+                    <span className="line-clamp-1">{venue}</span>
+                  </div>
+                )}
+                {typeof price === "number" && (
+                  <div className="flex items-center gap-2">
+                    <IndianRupee className="w-3.5 h-3.5 shrink-0" />
+                    <span className="font-semibold text-gray-900 dark:text-foreground">
+                      {price.toLocaleString("en-IN")}
+                    </span>
+                  </div>
+                )}
+              </motion.div>
+            )}
+
+            <motion.button
+              variants={itemVariants}
+              onClick={(e) => {
+                e.stopPropagation();
+                onBook();
+              }}
+              whileHover={{
+                scale: 1.02,
+                transition: { type: "spring", stiffness: 400, damping: 25 },
+              }}
+              whileTap={{ scale: 0.98 }}
+              className={cn(
+                "w-full cursor-pointer py-2.5 px-4 rounded-2xl font-semibold text-sm transition-all duration-200",
+                "border border-border/20 shadow-sm",
+                "bg-foreground text-background hover:bg-foreground/90",
+                "transform-gpu"
+              )}
+              disabled={isBooking}
+            >
+              {isBooking ? (
+                <span className="inline-flex items-center justify-center gap-2">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Loading...
+                </span>
+              ) : (
+                "View Details"
+              )}
+            </motion.button>
+          </div>
+        </motion.div>
+      </motion.div>
+    );
+  }
 
   return (
     <motion.div

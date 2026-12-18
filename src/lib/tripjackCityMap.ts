@@ -19,18 +19,27 @@ export const DELHI_NCR_TBO_CITY_CODES = [
 ] as const;
 
 const TBO_TO_TRIPJACK_CITY_CODES: Record<string, string> = {
-	"130443": "CTDEL", // Delhi
+	"130443": "CTDEL", // New Delhi / Delhi (canonical TboCity)
 	"144306": "CTBOM", // Mumbai
+	"128734": "CTBOM", // Navi Mumbai → TripJack Mumbai city bucket
 	"111124": "CTBLR", // Bengaluru
 	"122175": "CTJAI", // Jaipur
 	"119805": "CTGOA", // Goa
 	"100589": "CTAGR", // Agra
-	"127655": "CTMAA", // Chennai (Madras)
-	"113064": "CTCCU", // Kolkata (Calcutta)
+	"127343": "CTMAA", // Chennai (TboCity)
+	"127655": "CTMAA", // Chennai alias (legacy map)
+	"113128": "CTCCU", // Kolkata (TboCity)
+	"113064": "CTCCU", // Kolkata alias (legacy map)
 	"120942": "CTHYD", // Hyderabad
-	"117105": "CTPNQ", // Pune
-	"101655": "CTAMD", // Ahmedabad
-	"128779": "CTLKO", // Lucknow
+	"133133": "CTPNQ", // Pune (TboCity)
+	"117105": "CTPNQ", // Pune alias (legacy map)
+	"121355": "CTPNQ", // Hinjawadi → Pune TripJack bucket
+	"100263": "CTAMD", // Ahmedabad (TboCity)
+	"101655": "CTAMD", // Ahmedabad alias (legacy map)
+	"110349": "CTIXU", // Aurangabad (TboCity) — CT code may vary by supplier
+	"126666": "CTLKO", // Lucknow (TboCity)
+	"128779": "CTLKO", // Lucknow alias (legacy map)
+	"140522": "CTUDR", // Udaipur
 	"119820": "CTGOI", // Goa (Panaji)
 	"128595": "CTIXC", // Chandigarh
 	"121605": "CTIXB", // Siliguri/Bagdogra

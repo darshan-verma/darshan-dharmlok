@@ -200,7 +200,24 @@ export function TempleInfoCard({
 		setter((prev) => prev.filter((_, i) => i !== idx));
 	};
 
-	// Image handling
+	const persistTempleMedia = async (patch: {
+		imageFile?: string[];
+		videoFile?: string[];
+		bannerImage?: string;
+		coverImage?: string;
+	}) => {
+		const response = await fetch(`/api/temple/${editedTemple.id}`, {
+			method: "PUT",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify(patch),
+		});
+		if (!response.ok) {
+			throw new Error("Failed to save temple media");
+		}
+		return response.json();
+	};
+
+	// Image handling — upload to S3 and immediately persist gallery URLs on the temple.
 	const handleImageUpload = async (
 		event: React.ChangeEvent<HTMLInputElement>
 	) => {
@@ -222,20 +239,30 @@ export function TempleInfoCard({
 				const { imageUrl } = await response.json();
 				uploaded.push(imageUrl);
 			}
-			setImageFiles((prev: string[]) => [...prev, ...uploaded]);
+			const nextFiles = [...imageFiles, ...uploaded];
+			setImageFiles(nextFiles);
+			await persistTempleMedia({ imageFile: nextFiles });
 			toast.success("Image(s) uploaded successfully!");
 		} catch {
 			toast.error("Failed to upload image(s)");
 		} finally {
 			setIsUploadingImage(false);
+			event.target.value = "";
 		}
 	};
 
-	const handleRemoveImage = (url: string) => {
-		setImageFiles((prev) => prev.filter((img) => img !== url));
+	const handleRemoveImage = async (url: string) => {
+		const nextFiles = imageFiles.filter((img) => img !== url);
+		setImageFiles(nextFiles);
+		try {
+			await persistTempleMedia({ imageFile: nextFiles });
+		} catch {
+			setImageFiles(imageFiles);
+			toast.error("Failed to remove image");
+		}
 	};
 
-	// Video handling
+	// Video handling — upload to S3 and immediately persist video URLs on the temple.
 	const handleVideoUpload = async (
 		event: React.ChangeEvent<HTMLInputElement>
 	) => {
@@ -257,19 +284,27 @@ export function TempleInfoCard({
 				const { videoUrl } = await response.json();
 				uploaded.push(videoUrl);
 			}
-			setVideoFiles((prev) => [...prev, ...uploaded]);
+			const nextFiles = [...videoFiles, ...uploaded];
+			setVideoFiles(nextFiles);
+			await persistTempleMedia({ videoFile: nextFiles });
 			toast.success("Video(s) uploaded successfully!");
 		} catch {
 			toast.error("Failed to upload video(s)");
 		} finally {
 			setIsUploadingVideo(false);
+			event.target.value = "";
 		}
 	};
 
-	const handleRemoveVideo = (url: string) => {
-		setVideoFiles((prev: string[]) =>
-			prev.filter((vid: string) => vid !== url)
-		);
+	const handleRemoveVideo = async (url: string) => {
+		const nextFiles = videoFiles.filter((vid) => vid !== url);
+		setVideoFiles(nextFiles);
+		try {
+			await persistTempleMedia({ videoFile: nextFiles });
+		} catch {
+			setVideoFiles(videoFiles);
+			toast.error("Failed to remove video");
+		}
 	};
 
 	// Banner and Cover Image handling
@@ -292,11 +327,13 @@ export function TempleInfoCard({
 			setEditedTemple((prev) =>
 				prev ? { ...prev, bannerImage: imageUrl } : prev
 			);
+			await persistTempleMedia({ bannerImage: imageUrl });
 			toast.success("Banner image uploaded successfully!");
 		} catch {
 			toast.error("Failed to upload banner image");
 		} finally {
 			setIsUploadingImage(false);
+			event.target.value = "";
 		}
 	};
 
@@ -319,11 +356,13 @@ export function TempleInfoCard({
 			setEditedTemple((prev) =>
 				prev ? { ...prev, coverImage: imageUrl } : prev
 			);
+			await persistTempleMedia({ coverImage: imageUrl });
 			toast.success("Cover image uploaded successfully!");
 		} catch {
 			toast.error("Failed to upload cover image");
 		} finally {
 			setIsUploadingImage(false);
+			event.target.value = "";
 		}
 	};
 

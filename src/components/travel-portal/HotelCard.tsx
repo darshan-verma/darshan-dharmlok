@@ -43,7 +43,7 @@ function HotelCard({
 	hotelCode,
 	hotelName,
 	location,
-	starRating = 3,
+	starRating,
 	ratings,
 	room,
 	hotelImage,
@@ -122,25 +122,25 @@ function HotelCard({
 									{isDetailsLoading && (
 										<Loader2 className="w-4 h-4 text-blue-600 animate-spin" />
 									)}
-									{source === "TBO" && (
-										<Badge className="text-[10px] px-1.5 py-0 bg-blue-100 text-blue-700 border border-blue-300 font-semibold">
-											TBO
-										</Badge>
-									)}
-									{source === "TRIPJACK" && (
-										<Badge className="text-[10px] px-1.5 py-0 bg-purple-100 text-purple-700 border border-purple-300 font-semibold">
-											TripJack
-										</Badge>
-									)}
 								</div>
-								{Number.isFinite(starRating) && starRating > 0 && (
+								{typeof starRating === "number" &&
+									Number.isFinite(starRating) &&
+									starRating >= 1 &&
+									starRating <= 5 && (
 									<div className="flex items-center gap-2 mb-2">
-										{Array.from({ length: Math.min(5, Math.round(starRating)) }).map((_, i) => (
-											<Star
-												key={i}
-												className="w-4 h-4 fill-yellow-400 text-yellow-400"
-											/>
-										))}
+										<span className="text-xs font-medium text-slate-600">
+											{Math.round(starRating)} Star
+										</span>
+										<div className="flex items-center gap-0.5" aria-hidden>
+											{Array.from({
+												length: Math.min(5, Math.round(starRating)),
+											}).map((_, i) => (
+												<Star
+													key={i}
+													className="w-4 h-4 fill-amber-400 text-amber-400"
+												/>
+											))}
+										</div>
 									</div>
 								)}
 								{location && (
@@ -280,13 +280,6 @@ function HotelCard({
 						</div>
 					</div>
 				</CardContent>
-			</div>
-
-			{/* Bank Offer Banner (Optional) */}
-			<div className="bg-teal-50 border-t border-teal-100 px-6 py-2">
-				<p className="text-sm text-teal-800">
-					HSBC Bank Credit Card NoCostEMI Offer - Get INR 5899 Off
-				</p>
 			</div>
 		</Card>
 	);

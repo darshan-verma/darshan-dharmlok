@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import {
 	Eye,
 	Edit,
@@ -46,11 +45,7 @@ import {
 import Image from "next/image";
 import { ReligiousCategoryBadges } from "@/components/admin/ReligiousCategoryBadges";
 import { ReligiousCategoryFilter } from "@/components/shared/ReligiousCategoryFilter";
-import {
-	matchesReligiousFilter,
-	resolveReligiousCategories,
-	type ReligiousCategory,
-} from "@/lib/religious-categories";
+import type { ReligiousCategory } from "@/lib/religious-categories";
 import {
 	categoryOptions as balvidhyaCategories,
 	categoryLabel,
@@ -62,8 +57,8 @@ const getTypeColor = (type: string): string =>
 	type === "video"
 		? "bg-red-100 text-red-800"
 		: type === "book"
-		? "bg-blue-100 text-blue-800"
-		: "bg-gray-100 text-gray-800";
+			? "bg-blue-100 text-blue-800"
+			: "bg-gray-100 text-gray-800";
 
 const getCategoryColor = (category: string): string => {
 	switch (category) {
@@ -106,24 +101,38 @@ export type Balvidhya = {
 	religiousCategories?: ReligiousCategory[];
 	status: string;
 	trending: boolean;
-	createdAt?: string | Date; // Optional, if needed for other purposes
-	updatedAt?: string | Date; // Optional, if needed for other purposes
+	createdAt?: string | Date;
+	updatedAt?: string | Date;
+};
+
+export type BalvidhyaListFilters = {
+	search: string;
+	religiousFilter: string;
+	typeFilter: string;
+	categoryFilter: string;
+	statusFilter: string;
+	trendingFilter: string;
 };
 
 type BalvidhyaTableProps = {
 	balvidhyas: Balvidhya[];
-	setBalvidhyas?: (balvidhyas: Balvidhya[]) => void; // Make setBalvidhyas optional if not always used for direct manipulation from table
+	filters: BalvidhyaListFilters;
+	onFiltersChange: (next: Partial<BalvidhyaListFilters>) => void;
+	totalMatching: number;
 	onAddBalvidhya?: () => void;
 	onEditBalvidhya: (balvidhya: Balvidhya) => void;
 	onDeleteBalvidhya: (id: string, name: string) => void;
 	onUpdateStatus: (id: string, status: string) => void;
 	onToggleTrending: (id: string, trending: boolean) => void;
-	onViewBalvidhya: (balvidhya: Balvidhya) => void; // Added onViewBalvidhya
+	onViewBalvidhya: (balvidhya: Balvidhya) => void;
 };
 
 export default function BalvidhyaTable(props: BalvidhyaTableProps) {
 	const {
 		balvidhyas,
+		filters,
+		onFiltersChange,
+		totalMatching,
 		onAddBalvidhya,
 		onEditBalvidhya,
 		onDeleteBalvidhya,
@@ -131,16 +140,6 @@ export default function BalvidhyaTable(props: BalvidhyaTableProps) {
 		onToggleTrending,
 		onViewBalvidhya,
 	} = props;
-	const [searchTerm, setSearchTerm] = useState("");
-	const [typeFilter, setTypeFilter] = useState<string>("all");
-	const [categoryFilter, setCategoryFilter] = useState<string>("all");
-	const [religiousFilter, setReligiousFilter] = useState<string>("all");
-	const [statusFilter, setStatusFilter] = useState<string>("all");
-	const [trendingFilter, setTrendingFilter] = useState<string>("all");
-	const [currentPage, setCurrentPage] = useState(1);
-	const itemsPerPage = 10;
-
-	const displayBalvidhyas = balvidhyas;
 
 	const formatDate = (dateString: string | Date) => {
 		if (!dateString) return "N/A";
@@ -153,42 +152,6 @@ export default function BalvidhyaTable(props: BalvidhyaTableProps) {
 		}).format(date);
 	};
 
-	const filteredBalvidhyas = displayBalvidhyas.filter((balvidhya) => {
-		const matchesSearch =
-			balvidhya.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-			balvidhya.description?.toLowerCase().includes(searchTerm.toLowerCase());
-		const matchesType = typeFilter === "all" || balvidhya.type === typeFilter;
-		const matchesCategory =
-			categoryFilter === "all" || balvidhya.category === categoryFilter;
-		const matchesReligious = matchesReligiousFilter(
-			resolveReligiousCategories(balvidhya),
-			religiousFilter === "all" ? null : religiousFilter
-		);
-		const matchesStatus =
-			statusFilter === "all" || balvidhya.status === statusFilter;
-		const matchesTrending =
-			trendingFilter === "all" ||
-			(trendingFilter === "trending" && balvidhya.trending) ||
-			(trendingFilter === "notTrending" && !balvidhya.trending);
-		return (
-			matchesSearch &&
-			matchesType &&
-			matchesCategory &&
-			matchesReligious &&
-			matchesStatus &&
-			matchesTrending
-		);
-	});
-
-	const totalItems = filteredBalvidhyas.length;
-	const totalPages = Math.max(1, Math.ceil(totalItems / itemsPerPage));
-	const paginatedBalvidhyas = filteredBalvidhyas.slice(
-		(currentPage - 1) * itemsPerPage,
-		currentPage * itemsPerPage
-	);
-
-	if (currentPage > totalPages) setCurrentPage(1);
-
 	return (
 		<div className="space-y-4">
 			<div className="flex flex-col space-y-4">
@@ -198,11 +161,8 @@ export default function BalvidhyaTable(props: BalvidhyaTableProps) {
 							type="search"
 							placeholder="Search content..."
 							className="pl-8"
-							value={searchTerm}
-							onChange={(e) => {
-								setSearchTerm(e.target.value);
-								setCurrentPage(1);
-							}}
+							value={filters.search}
+							onChange={(e) => onFiltersChange({ search: e.target.value })}
 						/>
 					</div>
 					{onAddBalvidhya && (
@@ -214,21 +174,18 @@ export default function BalvidhyaTable(props: BalvidhyaTableProps) {
 				</div>
 				<div className="flex flex-wrap items-center gap-3 mb-4">
 					<ReligiousCategoryFilter
-						value={religiousFilter}
-						onChange={(val) => {
-							setReligiousFilter(val);
-							setCurrentPage(1);
-						}}
+						value={filters.religiousFilter}
+						onChange={(val) => onFiltersChange({ religiousFilter: val })}
 						page="admin-balvidhya"
-						variant="select" hideLabel allLabel="All Traditions" className="w-44"
+						variant="select"
+						hideLabel
+						allLabel="All Traditions"
+						className="w-44"
 					/>
 					<div className="w-32">
 						<Select
-							value={typeFilter}
-							onValueChange={(val) => {
-								setTypeFilter(val);
-								setCurrentPage(1);
-							}}
+							value={filters.typeFilter}
+							onValueChange={(val) => onFiltersChange({ typeFilter: val })}
 						>
 							<SelectTrigger className="h-8">
 								<SelectValue placeholder="Select type" />
@@ -245,11 +202,8 @@ export default function BalvidhyaTable(props: BalvidhyaTableProps) {
 					</div>
 					<div className="w-44">
 						<Select
-							value={categoryFilter}
-							onValueChange={(val) => {
-								setCategoryFilter(val);
-								setCurrentPage(1);
-							}}
+							value={filters.categoryFilter}
+							onValueChange={(val) => onFiltersChange({ categoryFilter: val })}
 						>
 							<SelectTrigger className="h-8">
 								<SelectValue placeholder="Select category" />
@@ -266,11 +220,8 @@ export default function BalvidhyaTable(props: BalvidhyaTableProps) {
 					</div>
 					<div className="w-32">
 						<Select
-							value={statusFilter}
-							onValueChange={(val) => {
-								setStatusFilter(val);
-								setCurrentPage(1);
-							}}
+							value={filters.statusFilter}
+							onValueChange={(val) => onFiltersChange({ statusFilter: val })}
 						>
 							<SelectTrigger className="h-8">
 								<SelectValue placeholder="Status" />
@@ -287,11 +238,8 @@ export default function BalvidhyaTable(props: BalvidhyaTableProps) {
 					</div>
 					<div className="w-32">
 						<Select
-							value={trendingFilter}
-							onValueChange={(val) => {
-								setTrendingFilter(val);
-								setCurrentPage(1);
-							}}
+							value={filters.trendingFilter}
+							onValueChange={(val) => onFiltersChange({ trendingFilter: val })}
 						>
 							<SelectTrigger className="h-8">
 								<SelectValue placeholder="Trending" />
@@ -305,8 +253,10 @@ export default function BalvidhyaTable(props: BalvidhyaTableProps) {
 					</div>
 				</div>
 				<div className="text-sm text-gray-500">
-					{totalItems} item
-					{totalItems !== 1 ? "s" : ""} found
+					{totalMatching} item{totalMatching !== 1 ? "s" : ""} found
+					{balvidhyas.length > 0 && balvidhyas.length !== totalMatching
+						? ` (showing ${balvidhyas.length} on this page)`
+						: ""}
 				</div>
 			</div>
 			<div className="rounded-md border">
@@ -327,8 +277,8 @@ export default function BalvidhyaTable(props: BalvidhyaTableProps) {
 						</TableRow>
 					</TableHeader>
 					<TableBody>
-						{paginatedBalvidhyas.length > 0 ? (
-							paginatedBalvidhyas.map((balvidhya) => (
+						{balvidhyas.length > 0 ? (
+							balvidhyas.map((balvidhya) => (
 								<TableRow key={balvidhya.id}>
 									<TableCell>
 										{balvidhya.thumbnailUrl ? (

@@ -344,7 +344,9 @@ function HotelBookingContent() {
 						address: hotelDetails.Address || "",
 						city: hotelDetails.CityName || "",
 						country: hotelDetails.CountryName || "",
-						rating: parseStarRating(hotelDetails.HotelRating),
+						rating: parseStarRating(
+							hotelDetails.HotelRating ?? hotelDetails.StarRating,
+						),
 					});
 				}
 			}
@@ -1138,7 +1140,7 @@ function HotelBookingContent() {
 													<button
 														className="underline font-semibold"
 														onClick={() =>
-															router.push("/travel-portal/hotel-search?tboOnly=1")
+															router.push("/travel-portal/hotel-search")
 														}
 													>
 														Search again

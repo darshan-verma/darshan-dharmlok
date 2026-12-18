@@ -39,6 +39,9 @@ import { toast } from "@/lib/toast";
 import { ReligiousCategoryPills } from "@/components/admin/ReligiousCategoryPills";
 import { ReligiousCategoryBadges } from "@/components/admin/ReligiousCategoryBadges";
 import type { ReligiousCategory } from "@/lib/religious-categories";
+import LocaleTabs from "@/components/admin/LocaleTabs";
+import { switchContentLocale } from "@/lib/admin-locale-sync";
+import type { ContentLang } from "@/lib/content-lang";
 
 type Props = {
 	balvidhya: BalvidhyaData | null;
@@ -48,6 +51,8 @@ type Props = {
 	isSaving: boolean;
 	errors: Errors;
 	onSave: () => void;
+	contentLocale: ContentLang;
+	onContentLocaleChange: (locale: ContentLang) => void;
 };
 
 export function BalvidhyaInfoCard({
@@ -58,8 +63,22 @@ export function BalvidhyaInfoCard({
 	isSaving,
 	errors,
 	onSave,
+	contentLocale,
+	onContentLocaleChange,
 }: Props) {
 	if (!balvidhya || !editedBalvidhya) return null;
+
+	const handleLocaleChange = (locale: ContentLang) => {
+		if (locale === contentLocale) return;
+		const next = switchContentLocale(
+			editedBalvidhya as unknown as Record<string, unknown>,
+			"balVidhya",
+			contentLocale,
+			locale
+		) as unknown as BalvidhyaData;
+		setEditedBalvidhya(next);
+		onContentLocaleChange(locale);
+	};
 
 	const handleRemoveVideoUrl = () => {
 		setEditedBalvidhya({ ...editedBalvidhya, videoUrl: "" });
@@ -137,8 +156,18 @@ export function BalvidhyaInfoCard({
 					<CardContent className="space-y-4">
 						{isEditing ? (
 							<div className="space-y-4">
+								<LocaleTabs
+									activeLocale={contentLocale}
+									onLocaleChange={handleLocaleChange}
+									translationStatus={
+										editedBalvidhya.translationStatus || "none"
+									}
+								/>
 								<div className="space-y-2">
-									<Label htmlFor="name">Content Name *</Label>
+									<Label htmlFor="name">
+										Content Name * (
+										{contentLocale === "en" ? "English" : "हिंदी"})
+									</Label>
 									<Input
 										id="name"
 										value={editedBalvidhya.name || ""}
@@ -155,7 +184,10 @@ export function BalvidhyaInfoCard({
 									)}
 								</div>
 								<div className="space-y-2">
-									<Label htmlFor="description">Description *</Label>
+									<Label htmlFor="description">
+										Description * (
+										{contentLocale === "en" ? "English" : "हिंदी"})
+									</Label>
 									<Textarea
 										id="description"
 										value={editedBalvidhya.description || ""}

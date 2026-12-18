@@ -1,15 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { signIn, getSession } from "next-auth/react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "@/lib/toast";
 import Image from "next/image";
 import { useSession } from "next-auth/react";
 import { HindiQuoteLoadingFrame } from "@/components/ui/sign-up";
 
-export default function SignInPage() {
+/** Only allow same-origin relative paths (blocks open redirects). */
+function safeCallbackUrl(raw: string | null): string | null {
+	if (!raw) return null;
+	if (!raw.startsWith("/") || raw.startsWith("//")) return null;
+	return raw;
+}
+
+function SignInContent() {
 	const router = useRouter();
+	const searchParams = useSearchParams();
+	const callbackUrl = safeCallbackUrl(searchParams.get("callbackUrl"));
 	useSession();
 	const [isLoading, setIsLoading] = useState(false);
 	const [showPassword, setShowPassword] = useState(false);
@@ -69,6 +78,11 @@ export default function SignInPage() {
 			setTimeout(async () => {
 				const updatedSession = await getSession();
 				const role = updatedSession?.user?.role?.toLowerCase();
+				// Prefer explicit return path (e.g. community engage → sign-in → back)
+				if (callbackUrl) {
+					router.replace(callbackUrl);
+					return;
+				}
 				if (role === "admin") {
 					router.replace("/admin");
 				} else if (role === "kathavachak") {
@@ -260,5 +274,23 @@ export default function SignInPage() {
 				</div>
 			</div>
 		</div>
+	);
+}
+
+export default function SignInPage() {
+	return (
+		<Suspense
+			fallback={
+				<div className="space-y-6 animate-pulse">
+					<div className="h-20 bg-gray-100 rounded" />
+					<div className="h-8 bg-gray-100 rounded w-2/3 mx-auto" />
+					<div className="h-10 bg-gray-100 rounded" />
+					<div className="h-10 bg-gray-100 rounded" />
+					<div className="h-10 bg-gray-100 rounded" />
+				</div>
+			}
+		>
+			<SignInContent />
+		</Suspense>
 	);
 }

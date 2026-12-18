@@ -42,13 +42,51 @@ const STAR_WORDS: Record<string, number> = {
 	five: 5,
 };
 
-/** TBO sends ratings as numbers, "4", or words like "FourStar". */
+/**
+ * Parse official hotel star class (1–5 property rating).
+ * Rejects decimal guest/review scores (e.g. 4.2, 8.5) so they are not treated as star class.
+ * Accepts TBO forms: 4, "4", "FourStar", "5 Star".
+ */
 export function parseStarRating(value: unknown): number | undefined {
 	if (value == null || value === "") return undefined;
-	const n =
-		typeof value === "number"
-			? value
-			: parseInt(String(value), 10) ||
-				STAR_WORDS[String(value).toLowerCase().replace(/star.*$/, "").trim()];
-	return Number.isFinite(n) && n > 0 ? Math.min(5, Math.round(n)) : undefined;
+
+	if (typeof value === "number") {
+		if (!Number.isFinite(value) || value < 1 || value > 5) return undefined;
+		// Guest scores are often fractional; hotel class is whole stars.
+		if (Math.abs(value - Math.round(value)) > 0.01) return undefined;
+		return Math.round(value);
+	}
+
+	const raw = String(value).trim();
+	if (!raw) return undefined;
+
+	const normalized = raw.toLowerCase().replace(/[_-]+/g, " ").trim();
+	const wordKey = normalized.replace(/\s*stars?.*$/, "").trim();
+	if (STAR_WORDS[wordKey]) return STAR_WORDS[wordKey];
+
+	const exact = normalized.match(/^([1-5])(?:\s*stars?)?$/);
+	if (exact) return Number(exact[1]);
+
+	return undefined;
+}
+
+/** Prefer property-class fields from details / listing; never guest review scores. */
+export function resolveHotelStarRating(
+	details?: {
+		HotelRating?: string | number | null;
+		StarRating?: string | number | null;
+		star_rating?: string | number | null;
+	} | null,
+	hotel?: {
+		StarRating?: string | number | null;
+		HotelRating?: string | number | null;
+	} | null,
+): number | undefined {
+	return (
+		parseStarRating(details?.HotelRating) ??
+		parseStarRating(details?.StarRating) ??
+		parseStarRating(details?.star_rating) ??
+		parseStarRating(hotel?.HotelRating) ??
+		parseStarRating(hotel?.StarRating)
+	);
 }

@@ -2,6 +2,7 @@
 
 import { useState, useCallback } from "react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { Heart, MessageCircle, Trash2, Pencil, Check, X, Loader2, ChevronLeft, ChevronRight } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { Button } from "@/components/ui/button";
@@ -9,6 +10,10 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { CommentList } from "./CommentList";
 import type { PostType } from "@/types/community";
 import { cn } from "@/lib/utils";
+
+function communitySignInHref() {
+	return `/auth/signin?callbackUrl=${encodeURIComponent("/community")}`;
+}
 
 interface PostCardProps {
 	post: PostType;
@@ -20,6 +25,7 @@ interface PostCardProps {
 
 export function PostCard({ post, onLikeToggle, onDeleted, onUpdated, showDelete }: PostCardProps) {
 	const { data: session } = useSession();
+	const router = useRouter();
 	const [showComments, setShowComments] = useState(false);
 	const [mediaIndex, setMediaIndex] = useState(0);
 	const [likeCount, setLikeCount] = useState(post.likes?.length ?? 0);
@@ -39,8 +45,15 @@ export function PostCard({ post, onLikeToggle, onDeleted, onUpdated, showDelete 
 
 	const userId = session?.user?.id;
 
+	const requireSignIn = useCallback(() => {
+		router.push(communitySignInHref());
+	}, [router]);
+
 	const handleLike = useCallback(async () => {
-		if (!userId) return;
+		if (!userId) {
+			requireSignIn();
+			return;
+		}
 		try {
 			if (liked) {
 				await fetch(`/api/posts/${post.id}/like`, { method: "DELETE" });
@@ -60,7 +73,7 @@ export function PostCard({ post, onLikeToggle, onDeleted, onUpdated, showDelete 
 		} catch {
 			// ignore
 		}
-	}, [post.id, liked, userId, onLikeToggle]);
+	}, [post.id, liked, userId, onLikeToggle, requireSignIn]);
 
 	const handleDelete = useCallback(async () => {
 		if (!showDelete || !userId || post.userId !== userId) return;
@@ -276,7 +289,7 @@ export function PostCard({ post, onLikeToggle, onDeleted, onUpdated, showDelete 
 			<div className="flex items-center gap-6 px-4 py-3">
 				<button
 					type="button"
-					onClick={userId ? handleLike : undefined}
+					onClick={handleLike}
 					className={cn(
 						"flex items-center gap-1.5 text-sm font-medium transition-colors",
 						liked

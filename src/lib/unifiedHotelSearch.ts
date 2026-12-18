@@ -127,29 +127,53 @@ function mergeTboCatalogMetadata(
 
 function normalizeTripjackListingResults(
 	response: TripjackHotelListingResponse,
+	propertyStarByHid?: Map<string, string | null | undefined>,
 ): HotelResult[] {
-	return response.hotels.map((hotel: TripjackHotelResult) => ({
-		HotelCode: hotel.tjHotelId || hotel.hotelId || "",
-		Currency: response.currency,
-		HotelName: hotel.name || undefined,
-		HotelImage: pickImageFromUnknown(hotel),
-		source: "TRIPJACK" as const,
-		Rooms: hotel.options.map((option) => ({
-			Name: option.roomInfo.map((r) => r.name),
-			BookingCode: option.optionId,
-			Inclusion: option.inclusions.join(", "),
-			DayRates: [],
-			TotalFare: option.pricing.basePrice,
-			TotalTax: option.pricing.taxes + option.pricing.mf + option.pricing.mft,
-			RoomID: option.roomInfo.map((r) => r.id),
-			RoomPromotion: [],
-			CancelPolicies: [],
-			MealType: option.mealBasis.replace(/ /g, "_"),
-			IsRefundable: option.cancellation.isRefundable,
-			Supplements: [],
-			WithTransfers: false,
-		})),
-	}));
+	return response.hotels.map((hotel: TripjackHotelResult) => {
+		const hotelCode = hotel.tjHotelId || hotel.hotelId || "";
+		const listing = hotel as {
+			starRating?: number | string;
+			hotelRating?: number | string;
+			StarRating?: number | string;
+			HotelRating?: number | string;
+			/** Ambiguous — may be guest review; only use as last resort if integer 1–5 */
+			rating?: number | string;
+		};
+		// Prefer explicit property-class fields / catalog hotelRating over listing `rating`
+		// (TripJack static `rating` is star class; live listing `rating` can be guest score).
+		const catalogStar = propertyStarByHid?.get(hotelCode);
+		const propertyStar =
+			listing.starRating ??
+			listing.hotelRating ??
+			listing.StarRating ??
+			listing.HotelRating ??
+			catalogStar ??
+			undefined;
+
+		return {
+			HotelCode: hotelCode,
+			Currency: response.currency,
+			HotelName: hotel.name || undefined,
+			HotelImage: pickImageFromUnknown(hotel),
+			StarRating: propertyStar,
+			source: "TRIPJACK" as const,
+			Rooms: hotel.options.map((option) => ({
+				Name: option.roomInfo.map((r) => r.name),
+				BookingCode: option.optionId,
+				Inclusion: option.inclusions.join(", "),
+				DayRates: [],
+				TotalFare: option.pricing.basePrice,
+				TotalTax: option.pricing.taxes + option.pricing.mf + option.pricing.mft,
+				RoomID: option.roomInfo.map((r) => r.id),
+				RoomPromotion: [],
+				CancelPolicies: [],
+				MealType: option.mealBasis.replace(/ /g, "_"),
+				IsRefundable: option.cancellation.isRefundable,
+				Supplements: [],
+				WithTransfers: false,
+			})),
+		};
+	});
 }
 
 function tboHotelResultSuccess(data: {
@@ -402,6 +426,9 @@ async function searchTripjackListings(
 		const cap = tripjackListingCandidateCap();
 		const ranked = rankTripjackHotelsForListing(rankRows, cap);
 		const hids = ranked.map((r) => r.tjHotelId);
+		const propertyStarByHid = new Map(
+			ranked.map((r) => [r.tjHotelId, r.hotelRating] as const),
+		);
 		if (hids.length === 0) {
 			return { hotels: [] };
 		}
@@ -448,7 +475,7 @@ async function searchTripjackListings(
 					};
 				}
 				return {
-					hotels: normalizeTripjackListingResults(listing),
+					hotels: normalizeTripjackListingResults(listing, propertyStarByHid),
 					correlationId: listing.correlationId,
 				};
 			}),
